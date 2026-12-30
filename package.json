@@ -1,0 +1,202 @@
+{
+  "name": "blood-lang",
+  "displayName": "Blood",
+  "description": "Full language support for Blood: LSP, auto-formatter, live diagnostics, quick fixes, inlay hints, semantic tokens, Test Explorer, scope-aware references/rename, guide viewer, effect trace, hotspots view, debugging, completions, and file icons.",
+  "version": "0.4.0",
+  "publisher": "local",
+  "license": "MIT",
+  "icon": "icons/blood.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/example/blood-vscode"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters",
+    "Linters",
+    "Testing",
+    "Debuggers"
+  ],
+  "activationEvents": [
+    "onLanguage:blood",
+    "workspaceContains:package.blood",
+    "workspaceContains:workspace.blood"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "blood",
+        "aliases": [
+          "Blood",
+          "blood"
+        ],
+        "extensions": [
+          ".blood"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/blood-light.svg",
+          "dark": "./icons/blood-dark.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "blood",
+        "scopeName": "source.blood",
+        "path": "./syntaxes/blood.tmLanguage.json"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "blood-sidebar",
+          "title": "Blood",
+          "icon": "icons/blood-dark.svg"
+        }
+      ]
+    },
+    "views": {
+      "blood-sidebar": [
+        {
+          "id": "bloodHotspots",
+          "name": "Outline & Hotspots"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "blood.refreshHotspots",
+          "when": "view == bloodHotspots",
+          "group": "navigation"
+        }
+      ]
+    },
+    "commands": [
+      { "command": "blood.restartServer", "title": "Blood: Restart Language Server" },
+      { "command": "blood.check", "title": "Blood: Check Package" },
+      { "command": "blood.test", "title": "Blood: Run Tests" },
+      { "command": "blood.testOne", "title": "Blood: Run Single Test" },
+      { "command": "blood.run", "title": "Blood: Run Entry" },
+      { "command": "blood.debug", "title": "Blood: Build & Debug Binary" },
+      { "command": "blood.lint", "title": "Blood: Lint Package" },
+      { "command": "blood.lintFix", "title": "Blood: Lint and Fix Package" },
+      { "command": "blood.refreshIndex", "title": "Blood: Refresh Workspace Index" },
+      { "command": "blood.refreshHotspots", "title": "Blood: Refresh Hotspots", "icon": "$(refresh)" },
+      { "command": "blood.openGuide", "title": "Blood: Open Guide" },
+      { "command": "blood.traceEffects", "title": "Blood: Trace Effects & Failures" },
+      { "command": "blood.pkgAdd", "title": "Blood: Add Dependency (blood pkg add)" },
+      { "command": "blood.pkgUpdate", "title": "Blood: Update Dependencies (blood pkg update)" },
+      { "command": "blood.pkgInfo", "title": "Blood: Package Info (blood pkg info)" }
+    ],
+    "configuration": {
+      "title": "Blood",
+      "properties": {
+        "blood.executablePath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the `blood` CLI binary. When empty, searches `PATH` and then `~/.blood/bin/blood`."
+        },
+        "blood.lsp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the built-in `blood lsp --stdio` language server."
+        },
+        "blood.lsp.trace": {
+          "type": "string",
+          "enum": ["off", "messages", "verbose"],
+          "default": "off",
+          "description": "Trace communication between VS Code and the Blood language server."
+        },
+        "blood.format.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the built-in Blood document formatter."
+        },
+        "blood.format.tabSize": {
+          "type": "number",
+          "default": 4,
+          "minimum": 1,
+          "description": "Spaces per indentation level when formatting Blood files."
+        },
+        "blood.format.printWidth": {
+          "type": "number",
+          "default": 100,
+          "minimum": 40,
+          "description": "Target line width for wrapping long parameter/argument lists, struct literals, and chains."
+        },
+        "blood.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run `blood check --json --all-errors` and `blood lint --json` to show inline diagnostics."
+        },
+        "blood.diagnostics.live": {
+          "type": "boolean",
+          "default": true,
+          "description": "Mirror unsaved `.blood` buffers into a temp copy for live diagnostics while typing."
+        },
+        "blood.codelens.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Run Test, Run, and caller-count CodeLenses in Blood files."
+        },
+        "blood.inlayHints.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Blood inlay hints."
+        },
+        "blood.inlayHints.types": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inferred type hints on `let` bindings (with Copy/affine ownership tooltips)."
+        },
+        "blood.inlayHints.parameters": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show parameter name hints at call sites."
+        },
+        "blood.inlayHints.effects": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inline `needs` / `fails` badges on effectful or fallible calls."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[blood]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.defaultFormatter": "local.blood-lang",
+        "editor.formatOnSave": true,
+        "editor.quickSuggestions": {
+          "other": true,
+          "comments": false,
+          "strings": true
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "package": "node esbuild.mjs --production",
+    "vsix": "npx --yes @vscode/vsce package --no-dependencies",
+    "check-types": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs",
+    "verify": "npm run check-types && npm run compile && npm test"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.95.0",
+    "esbuild": "^0.24.0",
+    "typescript": "^5.7.0"
+  }
+}
