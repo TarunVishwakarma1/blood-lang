@@ -3,13 +3,17 @@
   "displayName": "Blood",
   "description": "Full language support for Blood: LSP, auto-formatter, live diagnostics, quick fixes, inlay hints, semantic tokens, Test Explorer, scope-aware references/rename, guide viewer, effect trace, hotspots view, debugging, completions, and file icons.",
   "version": "0.4.0",
-  "publisher": "local",
+  "publisher": "TarunVishwakarma",
   "license": "MIT",
   "icon": "icons/blood.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/example/blood-vscode"
+    "url": "https://github.com/TarunVishwakarma1/blood-lang.git"
   },
+  "bugs": {
+    "url": "https://github.com/TarunVishwakarma1/blood-lang/issues"
+  },
+  "homepage": "https://github.com/TarunVishwakarma1/blood-lang#readme",
   "engines": {
     "vscode": "^1.95.0"
   },
@@ -171,7 +175,7 @@
       "[blood]": {
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
-        "editor.defaultFormatter": "local.blood-lang",
+        "editor.defaultFormatter": "TarunVishwakarma.blood-lang",
         "editor.formatOnSave": true,
         "editor.quickSuggestions": {
           "other": true,
