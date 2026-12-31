@@ -1,6 +1,7 @@
 .vscode/
 .github/
 .gitignore
+scripts/
 src/
 tsconfig.json
 esbuild.mjs

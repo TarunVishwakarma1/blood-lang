@@ -25,7 +25,20 @@ Full-featured VS Code extension for the [Blood](https://blood-lang.org) programm
 ## Development
 ```bash
 npm install
-npm run verify      # type-check + bundle + unit tests
+npm run verify      # validate JSON + type-check + bundle + unit tests
+npm run validate    # validate manifests and required package.json fields
 npm test            # run pure unit tests
 npm run vsix        # package .vsix with vsce
+```
+
+## CI/CD & Releases
+- **CI** (`.github/workflows/ci.yml`): runs on pushes/PRs to `main` across Ubuntu & macOS (`validate`, `check-types`, `test`, `package`) and uploads a preview `.vsix` artifact.
+- **Release** (`.github/workflows/release.yml`): runs on `v*` tags (and manual `workflow_dispatch` with a `dry_run` toggle). Verifies the tag matches `package.json`, creates a GitHub Release with the `.vsix` attached, and automatically publishes to whichever stores have secrets configured:
+  - `VSCE_PAT` — Azure DevOps PAT with **Marketplace → Manage** scope
+  - `OVSX_PAT` — Open VSX access token (after `TarunVishwakarma` namespace approval)
+
+To ship a new release:
+```bash
+npm version patch   # bumps package.json + creates vX.Y.Z commit & tag
+git push --follow-tags
 ```

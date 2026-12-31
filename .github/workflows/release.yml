@@ -4,29 +4,91 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, verify, and attach artifact without publishing to stores or GitHub Releases'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  release:
     runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      - name: Check tag matches package.json version
+        id: version
+        run: |
+          PKG_VER=$(node -p "require('./package.json').version")
+          PKG_NAME=$(node -p "require('./package.json').name")
+          echo "version=$PKG_VER" >> "$GITHUB_OUTPUT"
+          echo "vsix=${PKG_NAME}-${PKG_VER}.vsix" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            TAG_VER="${GITHUB_REF_NAME#v}"
+            if [[ "$TAG_VER" != "$PKG_VER" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match package.json version ($PKG_VER)"
+              exit 1
+            fi
+          fi
+
       - run: npm ci
+      - run: npm run validate
       - run: npm run check-types
       - run: npm test
       - run: npm run package
+
       - name: Package VSIX
-        run: npx --yes @vscode/vsce package --no-dependencies
+        run: npx --yes @vscode/vsce package --no-dependencies --out "${{ steps.version.outputs.vsix }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.vsix }}
+          path: ${{ steps.version.outputs.vsix }}
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push' || inputs.dry_run == false
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.version.outputs.vsix }}" --clobber
+          else
+            gh release create "$TAG" "${{ steps.version.outputs.vsix }}" \
+              --title "Blood Toolkit $TAG" \
+              --generate-notes
+          fi
+
       - name: Publish to VS Code Marketplace
-        if: env.VSCE_PAT != ''
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx --yes @vscode/vsce publish --no-dependencies --packagePath blood-toolkit-*.vsix -p "$VSCE_PAT"
+        if: (github.event_name == 'push' || inputs.dry_run == false) && env.VSCE_PAT != ''
+        run: npx --yes @vscode/vsce publish --no-dependencies --packagePath "${{ steps.version.outputs.vsix }}" -p "$VSCE_PAT"
+
+      - name: Notice if VSCE_PAT is missing
+        if: (github.event_name == 'push' || inputs.dry_run == false) && env.VSCE_PAT == ''
+        run: echo "::notice::Skipping VS Code Marketplace publish — set the VSCE_PAT repository secret to enable it."
+
       - name: Publish to Open VSX
-        if: env.OVSX_PAT != ''
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: npx --yes ovsx publish blood-toolkit-*.vsix -p "$OVSX_PAT"
+        if: (github.event_name == 'push' || inputs.dry_run == false) && env.OVSX_PAT != ''
+        run: npx --yes ovsx publish "${{ steps.version.outputs.vsix }}" -p "$OVSX_PAT"
+
+      - name: Notice if OVSX_PAT is missing
+        if: (github.event_name == 'push' || inputs.dry_run == false) && env.OVSX_PAT == ''
+        run: echo "::notice::Skipping Open VSX publish — set the OVSX_PAT repository secret once namespace approval completes."
