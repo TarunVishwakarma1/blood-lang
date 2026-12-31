@@ -8,9 +8,12 @@ interface BloodTestChoice {
   path?: string;
   refusal?: string;
   cached?: boolean;
+  replay?: string;
   observation?: {
     stop?: string;
     detail?: string;
+    seed?: number | null;
+    rerun?: string;
     stdout?: string;
     stderr?: string;
   } | null;
@@ -20,6 +23,7 @@ interface BloodTestJson {
   ok?: boolean;
   passed?: number;
   failed?: number;
+  replay?: string;
   choices?: BloodTestChoice[];
 }
 
@@ -42,6 +46,7 @@ function findTestLine(absFile: string, fullName: string): number {
 export class BloodTestController implements vscode.Disposable {
   private readonly controller: vscode.TestController;
   private readonly outputChannel: vscode.OutputChannel;
+  private lastReplayToken: string | undefined;
 
   constructor(outputChannel: vscode.OutputChannel) {
     this.outputChannel = outputChannel;
@@ -60,9 +65,42 @@ export class BloodTestController implements vscode.Disposable {
     this.controller.createRunProfile(
       'Run Blood Tests',
       vscode.TestRunProfileKind.Run,
-      (request, token) => this.runTests(request, token),
+      (request, token) => this.runTests(request, token, false),
       true,
     );
+
+    this.controller.createRunProfile(
+      'Fuzz Blood Tests (100 trials)',
+      vscode.TestRunProfileKind.Debug,
+      (request, token) => this.runTests(request, token, true),
+      false,
+    );
+  }
+
+  public getLastReplayToken(): string | undefined {
+    return this.lastReplayToken;
+  }
+
+  public async replayToken(tokenArg?: string): Promise<void> {
+    const binary = resolveBloodBinary();
+    const root = this.getRoot();
+    if (!binary || !root) {
+      void vscode.window.showErrorMessage('Open a Blood package first.');
+      return;
+    }
+
+    const token = tokenArg?.trim() || await vscode.window.showInputBox({
+      prompt: 'Enter Blood test --replay token',
+      value: this.lastReplayToken ?? '',
+      placeHolder: 'replay token from failing fuzz test',
+    });
+    if (!token?.trim()) return;
+
+    this.outputChannel.show(true);
+    this.outputChannel.appendLine(`\n$ blood test --replay ${token.trim()}`);
+    const res = await runBlood(binary, ['test', '--replay', token.trim()], root);
+    if (res.stdout.trim()) this.outputChannel.appendLine(res.stdout.trimEnd());
+    if (res.stderr.trim()) this.outputChannel.appendLine(res.stderr.trimEnd());
   }
 
   private getRoot(): string | undefined {
@@ -125,6 +163,7 @@ export class BloodTestController implements vscode.Disposable {
   private async runTests(
     request: vscode.TestRunRequest,
     token: vscode.CancellationToken,
+    fuzz: boolean,
   ): Promise<void> {
     const run = this.controller.createTestRun(request);
     const binary = resolveBloodBinary();
@@ -150,9 +189,7 @@ export class BloodTestController implements vscode.Disposable {
       this.controller.items.forEach((item) => collect(item));
     }
 
-    for (const t of targets) {
-      run.started(t);
-    }
+    for (const t of targets) run.started(t);
 
     if (token.isCancellationRequested) {
       run.end();
@@ -160,6 +197,12 @@ export class BloodTestController implements vscode.Disposable {
     }
 
     const args = ['test', '--json'];
+    if (fuzz) {
+      const trials = vscode.workspace
+        .getConfiguration('blood')
+        .get<number>('test.fuzzTrials', 100);
+      args.push('--fuzz', String(Math.max(1, trials)));
+    }
     if (request.include && targets.length > 0) {
       for (const t of targets) {
         args.push('--exact', '-k', t.id);
@@ -168,9 +211,11 @@ export class BloodTestController implements vscode.Disposable {
 
     const res = await runBlood(binary, args, root);
     const byName = new Map<string, BloodTestChoice>();
+    let globalReplay = '';
     if (res.stdout.trim()) {
       try {
         const parsed = JSON.parse(res.stdout) as BloodTestJson;
+        globalReplay = parsed.replay ?? '';
         for (const c of parsed.choices ?? []) {
           byName.set(c.name, c);
         }
@@ -198,14 +243,29 @@ export class BloodTestController implements vscode.Disposable {
       if (stop === 'Complete' || stop === 'Passed' || (res.exitCode === 0 && !choice.observation?.detail)) {
         run.passed(item);
       } else {
+        const replay = choice.replay || choice.observation?.rerun || globalReplay;
+        if (replay) {
+          this.lastReplayToken = replay;
+        }
         const detail = [
           choice.observation?.detail,
+          choice.observation?.seed !== undefined && choice.observation?.seed !== null
+            ? `Seed: ${choice.observation.seed}`
+            : '',
+          replay ? `Replay token: ${replay} (run "Blood: Replay Failing Test Token")` : '',
           choice.observation?.stderr,
           choice.observation?.stdout,
         ]
           .filter(Boolean)
           .join('\n') || `Test failed (stop: ${stop || 'unknown'})`;
         run.failed(item, new vscode.TestMessage(detail));
+        if (replay) {
+          void vscode.window
+            .showWarningMessage(`Fuzz/test failure in ${item.id}. Replay token captured.`, 'Replay Now')
+            .then((sel) => {
+              if (sel === 'Replay Now') void this.replayToken(replay);
+            });
+        }
       }
     }
 

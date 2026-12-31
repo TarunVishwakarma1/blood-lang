@@ -2,7 +2,7 @@
   "name": "blood-toolkit",
   "displayName": "Blood Toolkit",
   "description": "Full language support for Blood: LSP, auto-formatter, live diagnostics, quick fixes, inlay hints, semantic tokens, Test Explorer, scope-aware references/rename, guide viewer, effect trace, hotspots view, debugging, completions, and file icons.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "publisher": "TarunVishwakarma",
   "license": "MIT",
   "icon": "icons/blood.png",
@@ -196,6 +196,18 @@
         "title": "Blood: Run Entry"
       },
       {
+        "command": "blood.runCurrentFile",
+        "title": "Blood: Run Current File"
+      },
+      {
+        "command": "blood.newProject",
+        "title": "Blood: New Project / Library / Workspace"
+      },
+      {
+        "command": "blood.replayTest",
+        "title": "Blood: Replay Failing Test Token"
+      },
+      {
         "command": "blood.debug",
         "title": "Blood: Build & Debug Binary"
       },
@@ -243,6 +255,14 @@
       {
         "command": "blood.checkUpdate",
         "title": "Blood: Check for Toolchain Updates"
+      },
+      {
+        "command": "blood.rewrite",
+        "title": "Blood: Preview / Apply Rewrite Pass"
+      },
+      {
+        "command": "blood.pkgCatalog",
+        "title": "Blood: Browse Package Catalog"
       },
       {
         "command": "blood.pkgAdd",
@@ -336,6 +356,17 @@
           "type": "boolean",
           "default": false,
           "description": "Check for Blood CLI updates on startup via `blood update --check` (off by default; checks on demand)."
+        },
+        "blood.errorLens.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show short inline error, warning, and unreachable-code messages at the end of offending lines."
+        },
+        "blood.test.fuzzTrials": {
+          "type": "number",
+          "default": 100,
+          "minimum": 1,
+          "description": "Default number of fuzz trials when running the Fuzz profile in Test Explorer."
         }
       }
     },

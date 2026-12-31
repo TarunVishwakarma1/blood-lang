@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import type { BloodWorkspaceIndex } from '../index/workspaceIndex.js';
+import { buildMissingMatchArms, buildMissingStructFields } from './autofill.js';
 
 const CODE_TO_GUIDE: Record<string, string> = {
   unhandled_failure: 'effects',
@@ -84,12 +86,109 @@ function findCallEnd(line: string, startCol: number): number {
  * - `blood lint` findings: run `blood lint --fix`
  * - One-click `Open Blood Guide: <topic>` for mapped diagnostic codes
  */
-export function registerBloodCodeActions(): vscode.Disposable {
+export function registerBloodCodeActions(index: BloodWorkspaceIndex): vscode.Disposable {
   return vscode.languages.registerCodeActionsProvider(
     { scheme: 'file', language: 'blood' },
     {
-      provideCodeActions(document, _range, context) {
+      async provideCodeActions(document, range, context) {
         const actions: vscode.CodeAction[] = [];
+
+        // Refactor: auto-fill struct literal fields (`IoError { }`)
+        const lineTextAtCursor = document.lineAt(range.start.line).text;
+        const structLitMatch = lineTextAtCursor.match(/([a-zA-Z_][a-zA-Z0-9_.]*)\s*\{([^}]*)\}/);
+        if (structLitMatch && structLitMatch.index !== undefined) {
+          const typeName = structLitMatch[1];
+          const sym = index.getSymbol(typeName) ?? index.resolveSymbolBySuffix(typeName);
+          if (sym && sym.kind === 'struct') {
+            await index.ensureExpanded(sym.name);
+            const fields = index
+              .getChildren(sym.name)
+              .filter((c) => c.symbol?.kind === 'field')
+              .map((c) => c.label);
+            const missing = buildMissingStructFields(fields, structLitMatch[2]);
+            if (missing.length > 0) {
+              const fillStruct = new vscode.CodeAction(
+                `Fill missing fields for \`${typeName}\` (${missing.join(', ')})`,
+                vscode.CodeActionKind.RefactorRewrite,
+              );
+              const openPos = lineTextAtCursor.indexOf('{', structLitMatch.index);
+              const closePos = lineTextAtCursor.indexOf('}', openPos);
+              const inside = structLitMatch[2].trim();
+              const replacement = inside
+                ? `${inside}, ${missing.join(', ')}`
+                : missing.join(', ');
+              const sEdit = new vscode.WorkspaceEdit();
+              sEdit.replace(
+                document.uri,
+                new vscode.Range(range.start.line, openPos + 1, range.start.line, closePos),
+                ` ${replacement} `,
+              );
+              fillStruct.edit = sEdit;
+              actions.push(fillStruct);
+            }
+          }
+        }
+
+        // Refactor: fill exhaustive `match` arms for any known enum
+        const matchHeader = lineTextAtCursor.match(/^\s*(?:let\s+[a-zA-Z_][a-zA-Z0-9_]*\s*=\s*)?match\s+([a-zA-Z_][a-zA-Z0-9_.]*)\s*\{/);
+        if (matchHeader) {
+          const scrutinee = matchHeader[1];
+          let enumTypeName: string | undefined;
+          for (let i = range.start.line; i >= 0; i--) {
+            const l = document.lineAt(i).text;
+            const paramM = l.match(new RegExp(`(?:[(,]\\s*|\\blet\\s+)${scrutinee}\\s*:\\s*([a-zA-Z_][a-zA-Z0-9_.]*)`));
+            if (paramM) { enumTypeName = paramM[1]; break; }
+          }
+          const enumSym = enumTypeName
+            ? (index.getSymbol(enumTypeName) ?? index.resolveSymbolBySuffix(enumTypeName))
+            : (index.getSymbol(scrutinee) ?? index.resolveSymbolBySuffix(scrutinee));
+          if (enumSym && enumSym.kind === 'enum') {
+            await index.ensureExpanded(enumSym.name);
+            const variants = index
+              .getChildren(enumSym.name)
+              .filter((c) => c.symbol?.kind === 'variant')
+              .map((c) => ({
+                label: c.label,
+                params: c.symbol?.params ?? [],
+                sig: c.symbol?.sig,
+              }));
+            let endLine = range.start.line;
+            let depth = 0;
+            let blockText = '';
+            for (let i = range.start.line; i < document.lineCount; i++) {
+              const t = document.lineAt(i).text;
+              blockText += `${t}\n`;
+              depth += (t.match(/\{/g)?.length ?? 0) - (t.match(/\}/g)?.length ?? 0);
+              if (depth <= 0) { endLine = i; break; }
+            }
+            const baseIndent = lineTextAtCursor.match(/^\s*/)?.[0] ?? '';
+            const missingArms = buildMissingMatchArms(variants, blockText, `${baseIndent}    `);
+            if (missingArms.length > 0) {
+              const fillMatch = new vscode.CodeAction(
+                `Fill ${missingArms.length} missing match arm(s) for \`${enumSym.name}\``,
+                vscode.CodeActionKind.RefactorRewrite,
+              );
+              const mEdit = new vscode.WorkspaceEdit();
+              if (endLine === range.start.line) {
+                const openIdx = lineTextAtCursor.indexOf('{');
+                const closeIdx = lineTextAtCursor.lastIndexOf('}');
+                mEdit.replace(
+                  document.uri,
+                  new vscode.Range(range.start.line, openIdx + 1, range.start.line, closeIdx),
+                  `\n${missingArms.join('\n')}\n${baseIndent}`,
+                );
+              } else {
+                mEdit.insert(
+                  document.uri,
+                  new vscode.Position(endLine, 0),
+                  `${missingArms.join('\n')}\n`,
+                );
+              }
+              fillMatch.edit = mEdit;
+              actions.push(fillMatch);
+            }
+          }
+        }
 
         for (const diag of context.diagnostics) {
           const code = typeof diag.code === 'string' ? diag.code : '';
@@ -298,6 +397,6 @@ export function registerBloodCodeActions(): vscode.Disposable {
         return actions;
       },
     },
-    { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] },
+    { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorRewrite] },
   );
 }

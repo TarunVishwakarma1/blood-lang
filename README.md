@@ -9,7 +9,8 @@
 LSP integration, Prettier-style auto-formatting, live diagnostics, Blood-aware Quick Fixes, inlay hints, Test Explorer, scope-aware rename/references, and an in-editor `blood guide` viewer.
 
 [![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/TarunVishwakarma.blood-toolkit?label=VS%20Code%20Marketplace&color=e11d38)](https://marketplace.visualstudio.com/items?itemName=TarunVishwakarma.blood-toolkit)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/TarunVishwakarma.blood-toolkit?color=b91c2c)](https://marketplace.visualstudio.com/items?itemName=TarunVishwakarma.blood-toolkit)
+[![Open VSX](https://img.shields.io/open-vsx/v/TarunVishwakarma/blood-toolkit?label=Open%20VSX&color=b91c2c)](https://open-vsx.org/extension/TarunVishwakarma/blood-toolkit)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/TarunVishwakarma.blood-toolkit?color=7f1d1d)](https://marketplace.visualstudio.com/items?itemName=TarunVishwakarma.blood-toolkit)
 [![CI](https://github.com/TarunVishwakarma1/blood-lang/actions/workflows/ci.yml/badge.svg)](https://github.com/TarunVishwakarma1/blood-lang/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -80,7 +81,10 @@ LSP integration, Prettier-style auto-formatting, live diagnostics, Blood-aware Q
   code --install-extension TarunVishwakarma.blood-toolkit
   ```
 - **From a `.vsix` file**: Download the latest `.vsix` from [GitHub Releases](https://github.com/TarunVishwakarma1/blood-lang/releases), then run **Extensions → `…` → Install from VSIX…**.
-- **Open VSX**: Coming soon once the `TarunVishwakarma` namespace verification finishes.
+- **Open VSX** *(VSCodium, Cursor, Windsurf, Antigravity)*: [Blood Toolkit on Open VSX](https://open-vsx.org/extension/TarunVishwakarma/blood-toolkit), or run:
+  ```bash
+  codium --install-extension TarunVishwakarma.blood-toolkit
+  ```
 
 ### First Steps
 1. Open a folder containing `package.blood` or `workspace.blood` (and any `.blood` file).
@@ -100,6 +104,9 @@ Open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`) and type **`Blood:`**:
 | `Blood: Run Tests` | Run `blood test` across the package |
 | `Blood: Run Single Test` | Run a specific test (`--exact -k`) |
 | `Blood: Run Entry` | Build and run the package entry point (`blood run`) |
+| `Blood: Run Current File` | Run the active standalone `.blood` file directly |
+| `Blood: New Project / Library / Workspace` | Interactive wizard wrapping `blood new` |
+| `Blood: Replay Failing Test Token` | Replay a failing fuzz/test seed (`blood test --replay`) |
 | `Blood: Build & Debug Binary` | Build with `blood build --dev --symbols` and launch debugger |
 | `Blood: Lint Package` | Run `blood lint` |
 | `Blood: Lint and Fix Package` | Run `blood lint --fix` and refresh diagnostics |
@@ -110,6 +117,8 @@ Open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`) and type **`Blood:`**:
 | `Blood: Run Benchmarks` | Run `blood bench --json` and show inline `⏱` timing decorations |
 | `Blood: Clear Benchmark Decorations` | Remove inline benchmark timing decorations |
 | `Blood: Check for Toolchain Updates` | Check `blood update --check` and link to the upgrade guide |
+| `Blood: Preview / Apply Rewrite Pass` | Preview and apply any `blood rewrite --list` migration pass |
+| `Blood: Browse Package Catalog` | Open searchable UI over Blood's offline first-party packages |
 | `Blood: Refresh Workspace Index` | Re-scan workspace symbols and refresh diagnostics |
 | `Blood: Refresh Hotspots` | Reload the **Outline & Hotspots** sidebar view |
 | `Blood: Restart Language Server` | Restart `blood lsp --stdio` |
@@ -137,6 +146,8 @@ Open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`) and type **`Blood:`**:
 | `blood.inlayHints.parameters` | `true` | Show parameter name hints at call sites. |
 | `blood.inlayHints.effects` | `true` | Show inline `[needs … · fails …]` badges on effectful or fallible calls. |
 | `blood.update.checkOnStartup` | `false` | Check for Blood CLI updates on startup via `blood update --check`. |
+| `blood.errorLens.enabled` | `true` | Show short inline error/warning/unreachable messages at end of line. |
+| `blood.test.fuzzTrials` | `100` | Default fuzz trials for the **Fuzz Blood Tests** profile. |
 
 Default `[blood]` editor settings configured automatically: `tabSize: 4`, `insertSpaces: true`, `defaultFormatter: "TarunVishwakarma.blood-toolkit"`, `formatOnSave: true`.
 

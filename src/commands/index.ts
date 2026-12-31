@@ -94,6 +94,29 @@ export function registerBloodCommands(
     vscode.commands.registerCommand('blood.run', () =>
       runBloodCommand(['run'], outputChannel),
     ),
+    vscode.commands.registerCommand('blood.runCurrentFile', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || editor.document.languageId !== 'blood') {
+        void vscode.window.showInformationMessage('Open a `.blood` script file first.');
+        return;
+      }
+      const binary = resolveBloodBinary();
+      if (!binary) {
+        void vscode.window.showErrorMessage('Could not find `blood` CLI. Set `blood.executablePath`.');
+        return;
+      }
+      if (editor.document.isDirty) {
+        await editor.document.save();
+      }
+      const filePath = editor.document.uri.fsPath;
+      const cwd = findBloodRoot(filePath) ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? process.cwd();
+      outputChannel.show(true);
+      outputChannel.appendLine(`\n$ blood run ${filePath}`);
+      const res = await runBlood(binary, ['run', filePath], cwd);
+      if (res.stdout.trim()) outputChannel.appendLine(res.stdout.trimEnd());
+      if (res.stderr.trim()) outputChannel.appendLine(res.stderr.trimEnd());
+      if (res.exitCode !== 0) outputChannel.appendLine(`[exited with code ${res.exitCode}]`);
+    }),
     vscode.commands.registerCommand('blood.lint', () =>
       runBloodCommand(['lint'], outputChannel),
     ),

@@ -54,7 +54,54 @@ export function registerBloodToolchain(outputChannel: vscode.OutputChannel): vsc
     void checkUpdate(true);
   }
 
+  const rewriteAssistant = async () => {
+    const binary = resolveBloodBinary();
+    if (!binary) {
+      void vscode.window.showErrorMessage('Could not find `blood` CLI. Set `blood.executablePath`.');
+      return;
+    }
+    const active = vscode.window.activeTextEditor?.document.uri.fsPath;
+    const cwd =
+      (active ? findBloodRoot(active) : undefined) ??
+      vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ??
+      process.cwd();
+
+    const listRes = await runBlood(binary, ['rewrite', '--list'], cwd);
+    const passes = listRes.stdout
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    if (passes.length === 0) {
+      void vscode.window.showWarningMessage('No `blood rewrite` passes reported.');
+      return;
+    }
+
+    const picked = await vscode.window.showQuickPick(passes, {
+      placeHolder: 'Pick a `blood rewrite` pass to preview',
+    });
+    if (!picked) return;
+
+    outputChannel.show(true);
+    outputChannel.appendLine(`\n$ blood rewrite --pass ${picked}`);
+    const preview = await runBlood(binary, ['rewrite', '--pass', picked], cwd);
+    if (preview.stdout.trim()) outputChannel.appendLine(preview.stdout.trimEnd());
+    if (preview.stderr.trim()) outputChannel.appendLine(preview.stderr.trimEnd());
+
+    const apply = await vscode.window.showInformationMessage(
+      `Previewed \`blood rewrite --pass ${picked}\` in Output → Blood. Apply changes to disk?`,
+      'Apply Rewrite',
+    );
+    if (apply === 'Apply Rewrite') {
+      outputChannel.appendLine(`\n$ blood rewrite --pass ${picked} --apply`);
+      const done = await runBlood(binary, ['rewrite', '--pass', picked, '--apply'], cwd);
+      if (done.stdout.trim()) outputChannel.appendLine(done.stdout.trimEnd());
+      if (done.stderr.trim()) outputChannel.appendLine(done.stderr.trimEnd());
+    }
+  };
+
   return [
     vscode.commands.registerCommand('blood.checkUpdate', () => checkUpdate(false)),
+    vscode.commands.registerCommand('blood.rewrite', rewriteAssistant),
   ];
 }

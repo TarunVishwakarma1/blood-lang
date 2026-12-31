@@ -8,12 +8,14 @@ import { BloodDiagnosticsManager } from './diagnostics/index.js';
 import { BloodUnreachableDiagnostics } from './diagnostics/unreachableDiagnostics.js';
 import { registerBloodEffectGraph } from './effects/callGraph.js';
 import { registerBloodEffectTrace } from './effects/index.js';
+import { registerBloodErrorLens } from './errorLens/index.js';
 import { registerBloodFormatter } from './formatter/index.js';
 import { registerBloodGuide } from './guide/index.js';
 import { registerBloodHover } from './hover/index.js';
 import { BloodWorkspaceIndex } from './index/workspaceIndex.js';
 import { registerBloodInlayHints } from './inlayHints/index.js';
 import { BloodLspManager } from './lsp/client.js';
+import { registerBloodPackageCatalog } from './packageSupport/catalogView.js';
 import { registerBloodPackageSupport } from './packageSupport/index.js';
 import { registerBloodProfiling } from './profiling/index.js';
 import { registerBloodReferences } from './references/index.js';
@@ -23,6 +25,7 @@ import { registerBloodSignatureHelp } from './signatureHelp/index.js';
 import { BloodTestController } from './testing/index.js';
 import { registerBloodToolchain } from './toolchain/index.js';
 import { BloodHotspotsProvider } from './views/hotspotsView.js';
+import { registerBloodWizard } from './wizard/index.js';
 
 let lspManager: BloodLspManager | undefined;
 
@@ -66,8 +69,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerBloodCompletions(index),
     registerBloodSignatureHelp(index),
     registerBloodHover(index),
-    registerBloodCodeActions(),
+    registerBloodCodeActions(index),
     registerBloodCodeLens(index),
+    registerBloodErrorLens(),
     registerBloodInlayHints(index),
     registerBloodSemanticTokens(index),
     registerBloodReferences(),
@@ -79,6 +83,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ...registerBloodToolchain(outputChannel),
     ...registerBloodDebug(outputChannel),
     ...registerBloodPackageSupport(outputChannel),
+    ...registerBloodPackageCatalog(outputChannel),
+    ...registerBloodWizard(outputChannel),
+    vscode.commands.registerCommand('blood.replayTest', (tok?: string) => testController.replayToken(tok)),
     ...registerBloodCommands(lspManager, index, diagnostics, outputChannel),
     vscode.workspace.onDidOpenTextDocument((doc) => {
       if (doc.languageId === 'blood') {
@@ -130,7 +137,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   const activeDoc = vscode.window.activeTextEditor?.document;
-  outputChannel.appendLine('[blood] extension activated (v0.5.0)');
+  outputChannel.appendLine('[blood] extension activated (v0.6.0)');
 
   // Fire heavy indexing/discovery in the background so activation finishes immediately
   void lspManager.start();

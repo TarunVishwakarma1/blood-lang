@@ -1,3 +1,4 @@
+import { buildMissingMatchArms, buildMissingStructFields } from '../codeActions/autofill.js';
 import { findAlwaysFailingFunctions, findUnreachableRanges } from '../diagnostics/unreachable.js';
 import { formatBlood } from '../formatter/core.js';
 import { scanBloodSource } from '../index/localScanner.js';
@@ -209,6 +210,24 @@ test('unreachable analyzer flags code after fail, return, and always-failing cal
   assertEq(findings.length, 2, 'two unreachable spans (direct + caller, not guarded)');
   assertEq(`${findings[0].startLine}-${findings[0].endLine}`, '3-4', 'direct dead lines');
   assertEq(`${findings[1].startLine}-${findings[1].endLine}`, '8-9', 'caller dead lines');
+});
+
+test('autofill generates exhaustive match arms and missing struct fields', () => {
+  const arms = buildMissingMatchArms(
+    [
+      { label: 'NotFound', params: [], sig: 'IoKind.NotFound' },
+      { label: 'Other', params: ['code: i32'], sig: 'IoKind.Other { code: i32 }' },
+      { label: 'Code', params: ['i32'], sig: 'IoKind.Code(i32)' },
+    ],
+    'match k { .NotFound => {}, }',
+    '    ',
+  );
+  assertEq(arms.length, 2, 'skips already-present NotFound');
+  assertEq(arms[0], '    .Other { code } => {},', 'struct variant arm');
+  assertEq(arms[1], '    .Code(v0) => {},', 'tuple variant arm');
+
+  const fields = buildMissingStructFields(['kind', 'path', 'code'], ' kind: .NotFound ');
+  assertEq(fields.join(', '), 'path: _, code: _', 'missing struct fields');
 });
 
 console.log(`\n${passed} unit test(s) passed.`);
