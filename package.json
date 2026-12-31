@@ -2,7 +2,7 @@
   "name": "blood-toolkit",
   "displayName": "Blood Toolkit",
   "description": "Full language support for Blood: LSP, auto-formatter, live diagnostics, quick fixes, inlay hints, semantic tokens, Test Explorer, scope-aware references/rename, guide viewer, effect trace, hotspots view, debugging, completions, and file icons.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "TarunVishwakarma",
   "license": "MIT",
   "icon": "icons/blood.png",
@@ -265,6 +265,22 @@
         "title": "Blood: Browse Package Catalog"
       },
       {
+        "command": "blood.generateAiRules",
+        "title": "Blood: Generate AI Instructions (AGENTS.md / Copilot / Cursor)"
+      },
+      {
+        "command": "blood.copyAiContext",
+        "title": "Blood: Copy Project Summary for AI"
+      },
+      {
+        "command": "blood.copyAiFixPrompt",
+        "title": "Blood: Copy Fix Prompt for AI"
+      },
+      {
+        "command": "blood.copyMcpConfig",
+        "title": "Blood: Copy MCP Server Config (mcp.json)"
+      },
+      {
         "command": "blood.pkgAdd",
         "title": "Blood: Add Dependency (blood pkg add)"
       },
@@ -275,6 +291,69 @@
       {
         "command": "blood.pkgInfo",
         "title": "Blood: Package Info (blood pkg info)"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "blood-toolkit-mcp",
+        "label": "Blood Toolkit MCP"
+      }
+    ],
+    "languageModelTools": [
+      {
+        "name": "blood_check",
+        "displayName": "Blood Check",
+        "modelDescription": "Typecheck and ownership-check the active Blood package using `blood check --json --all-errors`.",
+        "inputSchema": { "type": "object", "properties": {} }
+      },
+      {
+        "name": "blood_guide",
+        "displayName": "Blood Guide",
+        "modelDescription": "Read authoritative offline Blood compiler docs (`overview`, `std`, `language`, `ownership`, `effects`, `packages`, `testing`, `traps`).",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "topic": { "type": "string", "description": "Guide topic name." }
+          }
+        }
+      },
+      {
+        "name": "blood_show",
+        "displayName": "Blood Show Symbol",
+        "modelDescription": "Inspect exact Blood definitions including service ops, struct fields, and enum variants.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "symbol": { "type": "string", "description": "Qualified symbol name, e.g. std.sys.Stdio." }
+          },
+          "required": ["symbol"]
+        }
+      },
+      {
+        "name": "blood_test",
+        "displayName": "Blood Test",
+        "modelDescription": "List or run tests in the active Blood package using `blood test --json`.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "list": { "type": "boolean", "description": "Only list tests without running." },
+            "filter": { "type": "string", "description": "Optional substring filter." }
+          }
+        }
+      }
+    ],
+    "chatParticipants": [
+      {
+        "id": "blood-toolkit.blood",
+        "name": "blood",
+        "fullName": "Blood Assistant",
+        "description": "Ask Blood questions grounded in `blood guide`, `blood show`, and live diagnostics.",
+        "isSticky": true,
+        "commands": [
+          { "name": "check", "description": "Run `blood check --all-errors` on the active package" },
+          { "name": "guide", "description": "Show offline `blood guide` documentation for a topic" },
+          { "name": "show", "description": "Inspect a Blood symbol or std service (`std.sys.Stdio`)" }
+        ]
       }
     ],
     "configuration": {

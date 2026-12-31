@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import { registerBloodCopilotIntegrations } from './ai/copilot.js';
+import { registerBloodAiHelpers } from './ai/index.js';
 import { registerBloodCodeActions } from './codeActions/index.js';
 import { registerBloodCodeLens } from './codelens/index.js';
 import { registerBloodCommands } from './commands/index.js';
@@ -85,6 +87,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ...registerBloodPackageSupport(outputChannel),
     ...registerBloodPackageCatalog(outputChannel),
     ...registerBloodWizard(outputChannel),
+    ...registerBloodAiHelpers(index, context.extensionPath, outputChannel),
+    ...registerBloodCopilotIntegrations(index, context.extensionPath),
     vscode.commands.registerCommand('blood.replayTest', (tok?: string) => testController.replayToken(tok)),
     ...registerBloodCommands(lspManager, index, diagnostics, outputChannel),
     vscode.workspace.onDidOpenTextDocument((doc) => {
@@ -137,7 +141,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   const activeDoc = vscode.window.activeTextEditor?.document;
-  outputChannel.appendLine('[blood] extension activated (v0.6.0)');
+  outputChannel.appendLine('[blood] extension activated (v0.7.0)');
 
   // Fire heavy indexing/discovery in the background so activation finishes immediately
   void lspManager.start();

@@ -377,6 +377,26 @@ export function registerBloodCodeActions(index: BloodWorkspaceIndex): vscode.Dis
             actions.push(lintFix);
           }
 
+          // One-click AI fix prompt (works with any AI chat tool)
+          const copyAiFix = new vscode.CodeAction(
+            'Copy AI Fix Prompt for this diagnostic',
+            vscode.CodeActionKind.QuickFix,
+          );
+          copyAiFix.command = {
+            command: 'blood.copyAiFixPrompt',
+            title: 'Copy AI Fix Prompt',
+            arguments: [
+              {
+                uri: document.uri.toString(),
+                line: diag.range.start.line,
+                code,
+                message: msg,
+              },
+            ],
+          };
+          copyAiFix.diagnostics = [diag];
+          actions.push(copyAiFix);
+
           // One-click Blood guide viewer link for known diagnostic codes
           const guideTopic = CODE_TO_GUIDE[code];
           if (guideTopic) {

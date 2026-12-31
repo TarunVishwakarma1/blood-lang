@@ -56,6 +56,12 @@ LSP integration, Prettier-style auto-formatting, live diagnostics, Blood-aware Q
 - **Profiling, Benchmarks & Toolchain Updates** — Run `blood profile`, `blood bench` (with inline `⏱` timing decorations), and on-demand `blood update --check` with one-click upgrade guide links.
 - **Getting Started Walkthrough** — Interactive 5-step onboarding checklist right inside VS Code after install.
 
+### AI & Agentic Coding Support
+- **Built-in Blood MCP Server (`dist/mcp-server.js`)** — Zero-dependency stdio MCP server exposing `blood_check`, `blood_lint`, `blood_test`, `blood_guide`, `blood_map`, `blood_show`, and `blood_pkg_search` so Antigravity, Cursor, Claude Code, Codex, and VS Code Copilot get hallucination-free Blood compiler truth.
+- **AI Rules Generator** — Generate accurate `AGENTS.md`, `.github/copilot-instructions.md`, and `.cursor/rules/blood.mdc` grounded in your workspace and real Blood syntax rules (so agents don't hallucinate Rust syntax).
+- **One-click Fix Prompts & Project Context** — **Copy AI Fix Prompt** right in the Quick Fix menu on any diagnostic, plus **Blood: Copy Project Summary for AI**.
+- **VS Code Copilot Native Support** — `languageModelTools` (`blood_check`, `blood_guide`, `blood_show`, `blood_test`) and **`@blood`** chat participant (`/check`, `/guide`, `/show`).
+
 ### Testing, Refactoring & Debugging
 - **Native Test Explorer** — Run all tests, a single file, or an individual `test "..."` block from the VS Code Testing sidebar with inline pass/fail/skip status and failure output (`blood test --list --json` / `blood test --json`).
 - **Inline CodeLens** — `▶ Run Test` above every `test "..."` block, `▶ Run` above `main()`, and caller counts above functions.
@@ -119,6 +125,10 @@ Open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`) and type **`Blood:`**:
 | `Blood: Check for Toolchain Updates` | Check `blood update --check` and link to the upgrade guide |
 | `Blood: Preview / Apply Rewrite Pass` | Preview and apply any `blood rewrite --list` migration pass |
 | `Blood: Browse Package Catalog` | Open searchable UI over Blood's offline first-party packages |
+| `Blood: Generate AI Instructions` | Generate `AGENTS.md`, Copilot, and/or Cursor rules for your package |
+| `Blood: Copy Project Summary for AI` | Copy a compact project + diagnostics snapshot to clipboard |
+| `Blood: Copy Fix Prompt for AI` | Copy a focused diagnostic + `blood guide` fix prompt |
+| `Blood: Copy MCP Server Config` | Copy ready-to-paste `mcp.json` for external AI agents |
 | `Blood: Refresh Workspace Index` | Re-scan workspace symbols and refresh diagnostics |
 | `Blood: Refresh Hotspots` | Reload the **Outline & Hotspots** sidebar view |
 | `Blood: Restart Language Server` | Restart `blood lsp --stdio` |

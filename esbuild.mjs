@@ -4,7 +4,7 @@ const production = process.argv.includes('--production');
 const watch = process.argv.includes('--watch');
 
 /** @type {esbuild.BuildOptions} */
-const options = {
+const extensionOptions = {
   entryPoints: ['src/extension.ts'],
   bundle: true,
   format: 'cjs',
@@ -18,9 +18,29 @@ const options = {
   logLevel: 'info',
 };
 
+/** @type {esbuild.BuildOptions} */
+const mcpOptions = {
+  entryPoints: ['src/mcp/bloodMcpServer.ts'],
+  bundle: true,
+  format: 'cjs',
+  minify: production,
+  sourcemap: !production,
+  sourcesContent: false,
+  platform: 'node',
+  target: 'node20',
+  outfile: 'dist/mcp-server.js',
+  logLevel: 'info',
+};
+
 if (watch) {
-  const ctx = await esbuild.context(options);
-  await ctx.watch();
+  const [extCtx, mcpCtx] = await Promise.all([
+    esbuild.context(extensionOptions),
+    esbuild.context(mcpOptions),
+  ]);
+  await Promise.all([extCtx.watch(), mcpCtx.watch()]);
 } else {
-  await esbuild.build(options);
+  await Promise.all([
+    esbuild.build(extensionOptions),
+    esbuild.build(mcpOptions),
+  ]);
 }

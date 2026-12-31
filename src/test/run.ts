@@ -1,3 +1,9 @@
+import {
+  buildAiRulesMarkdown,
+  buildCursorRulesMdc,
+  buildDiagnosticFixPrompt,
+  buildProjectSummaryMarkdown,
+} from '../ai/contextBuilder.js';
 import { buildMissingMatchArms, buildMissingStructFields } from '../codeActions/autofill.js';
 import { findAlwaysFailingFunctions, findUnreachableRanges } from '../diagnostics/unreachable.js';
 import { formatBlood } from '../formatter/core.js';
@@ -228,6 +234,40 @@ test('autofill generates exhaustive match arms and missing struct fields', () =>
 
   const fields = buildMissingStructFields(['kind', 'path', 'code'], ' kind: .NotFound ');
   assertEq(fields.join(', '), 'path: _, code: _', 'missing struct fields');
+});
+
+test('AI context builder creates accurate rules, Cursor MDC, fix prompts, and summaries', () => {
+  const md = buildAiRulesMarkdown({
+    packageName: 'hello',
+    entry: 'hello.main',
+    symbols: [{ name: 'greeting.greet', sig: 'pub fn greet() -> str', kind: 'fn' }],
+    compilerVersion: 'blood 0.0.28',
+  });
+  assert(md.includes('Dot paths only'), 'includes dot path rule');
+  assert(md.includes('never write `let mut`'), 'includes let mut rule');
+  assert(md.includes('pub fn greet() -> str'), 'includes workspace symbols');
+
+  const mdc = buildCursorRulesMdc(md);
+  assert(mdc.startsWith('---\n'), 'Cursor MDC frontmatter');
+
+  const fix = buildDiagnosticFixPrompt({
+    code: 'unhandled_failure',
+    message: 'raises IoError',
+    file: 'main.blood',
+    line: 5,
+    enclosingFn: 'pub fn main() { greet() }',
+    guideTopic: 'effects',
+    guideExcerpt: 'Use `?` to propagate.',
+  });
+  assert(fix.includes('unhandled_failure'), 'includes error code');
+  assert(fix.includes('blood guide effects'), 'includes guide label');
+
+  const summary = buildProjectSummaryMarkdown({
+    packageName: 'hello',
+    symbols: [{ name: 'hello.main', sig: 'pub fn main()' }],
+    diagnostics: [{ file: 'main.blood', line: 5, severity: 'error', code: 'unhandled_failure', message: 'boom' }],
+  });
+  assert(summary.includes('unhandled_failure'), 'includes diagnostic in summary');
 });
 
 console.log(`\n${passed} unit test(s) passed.`);

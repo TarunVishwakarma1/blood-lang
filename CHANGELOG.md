@@ -2,6 +2,14 @@
 
 All notable changes to the **Blood Toolkit** VS Code extension (`TarunVishwakarma.blood-toolkit`) are documented here.
 
+## [0.7.0] - 2027-01-01
+### Added
+- **Zero-dependency Blood MCP Server** (`dist/mcp-server.js`) exposing `blood_check`, `blood_lint`, `blood_test`, `blood_guide`, `blood_map`, `blood_show`, and `blood_pkg_search` over stdio JSON-RPC 2.0 (auto-registered via `mcpServerDefinitionProviders` + **Blood: Copy MCP Server Config**).
+- **AI Instructions Generator** (`Blood: Generate AI Instructions`) — generates tailored `AGENTS.md`, `.github/copilot-instructions.md`, and `.cursor/rules/blood.mdc` grounded in real Blood syntax laws and your workspace symbols.
+- **Copy AI Fix Prompt Quick Fix** — one-click action on every diagnostic bundling error code, enclosing function, callee signature, and relevant `blood guide` excerpt.
+- **Copy Project Summary for AI** (`Blood: Copy Project Summary for AI`) — copies a compact workspace + diagnostics snapshot.
+- **VS Code Copilot Native Integrations** — runtime-guarded `languageModelTools` (`blood_check`, `blood_guide`, `blood_show`, `blood_test`) and `@blood` Chat Participant (`/check`, `/guide`, `/show`).
+
 ## [0.6.0] - 2026-12-31
 ### Added
 - **Exhaustive `match` & `struct` Auto-Fill** — one-click refactor actions to fill missing enum variants (unit, tuple, and struct variants) and missing struct literal fields.
