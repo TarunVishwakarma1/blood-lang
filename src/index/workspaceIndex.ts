@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { findBloodRoot, resolveBloodBinary, runBlood } from '../bloodCli.js';
+import { findBloodRoot, pathsEqual, resolveBloodBinary, runBlood } from '../bloodCli.js';
 import { scanBloodSource } from './localScanner.js';
 import { parseShowMembers } from './showParser.js';
 
@@ -163,16 +163,73 @@ function collectBloodFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+function extractFileSymbols(source: string, relFile: string): BloodSymbol[] {
+  const out: BloodSymbol[] = [];
+  const mod = path.dirname(relFile) === '.' ? '.' : path.dirname(relFile);
+
+  for (const sym of scanBloodSource(source, relFile)) {
+    out.push({
+      name: sym.name,
+      file: sym.file,
+      module: mod,
+      kind: sym.kind,
+      visibility: sym.visibility,
+      sig: sym.sig,
+      doc: sym.doc,
+      params: sym.params,
+      returnType: sym.returnType,
+      needs: sym.needs,
+      fails: sym.fails,
+      snippet: sym.snippet,
+      isStd: false,
+    });
+
+    if (sym.kind === 'service' || sym.kind === 'enum' || sym.kind === 'struct') {
+      const shortName = sym.name.split('.').pop() ?? sym.name;
+      const declIdx = source.search(new RegExp(`\\b${sym.kind}\\s+${shortName}\\b`));
+      if (declIdx !== -1) {
+        for (const m of parseShowMembers(sym.name, sym.kind, source.slice(declIdx))) {
+          out.push({
+            name: m.fullName,
+            file: relFile,
+            module: mod,
+            kind: m.kind,
+            visibility: 'pub',
+            sig: m.sig,
+            doc: m.doc || undefined,
+            params: m.params,
+            returnType: m.returnType,
+            needs: m.needs,
+            fails: m.fails,
+            snippet: m.snippet,
+            isStd: false,
+          });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function fingerprintSymbols(symbols: BloodSymbol[]): string {
+  return symbols.map((s) => `${s.name}|${s.kind}|${s.sig}`).join('\n');
+}
+
 export class BloodWorkspaceIndex {
   private readonly outputChannel: vscode.OutputChannel;
   private readonly cacheDir: string | undefined;
-  /** Compiler-resolved symbols from `blood map` + `blood show`. */
   private mapWorkspaceSymbols = new Map<string, BloodSymbol>();
-  /** Instant live symbols scanned from disk + open unsaved `.blood` buffers. */
-  private liveWorkspaceSymbols = new Map<string, BloodSymbol>();
+  private liveByFile = new Map<string, BloodSymbol[]>();
+  private liveFingerprints = new Map<string, string>();
   private stdSymbols = new Map<string, BloodSymbol>();
   private expandedSymbols = new Set<string>();
+
+  // Memoized derived indexes (rebuilt ONLY when source maps actually change)
+  private mergedWorkspaceMap = new Map<string, BloodSymbol>();
+  private mergedWorkspaceList: BloodSymbol[] = [];
+  private suffixIndex = new Map<string, BloodSymbol>();
   private prefixChildren = new Map<string, Map<string, PrefixChild>>();
+
   private workspaceRoot: string | undefined;
   private stdLoaded = false;
   private stdLoading: Promise<void> | undefined;
@@ -215,8 +272,31 @@ export class BloodWorkspaceIndex {
   }
 
   /**
-   * Synchronously scans all `.blood` files under the package root plus any open
-   * unsaved `.blood` editors so workspace namespaces and methods appear immediately.
+   * Fast in-memory incremental update for a single edited document (zero disk I/O).
+   * Only rebuilds derived indexes when that file's symbols/signatures actually changed.
+   */
+  public updateDocument(document: vscode.TextDocument): void {
+    if (document.languageId !== 'blood' || document.uri.scheme !== 'file') return;
+    const absFile = document.uri.fsPath;
+    const root = this.getRoot(absFile);
+    const relFile = root
+      ? path.relative(root, absFile).replaceAll(path.sep, '/')
+      : path.basename(absFile);
+
+    const symbols = extractFileSymbols(document.getText(), relFile);
+    const fp = fingerprintSymbols(symbols);
+    if (this.liveFingerprints.get(absFile) === fp) {
+      return; // No exported symbol changes — skip rebuilding trees!
+    }
+
+    this.liveByFile.set(absFile, symbols);
+    this.liveFingerprints.set(absFile, fp);
+    this.rebuildDerivedIndexes();
+    this.onDidUpdateEmitter.fire();
+  }
+
+  /**
+   * Full local scan of `.blood` files under the package root plus open unsaved editors.
    */
   public scanLocalWorkspace(hintPath?: string): void {
     const root = this.getRoot(hintPath);
@@ -241,17 +321,16 @@ export class BloodWorkspaceIndex {
 
     const files = new Set<string>();
     for (const dir of searchDirs) {
-      for (const f of collectBloodFiles(dir)) {
-        files.add(f);
-      }
+      for (const f of collectBloodFiles(dir)) files.add(f);
     }
-    for (const f of openDocs.keys()) {
-      files.add(f);
-    }
+    for (const f of openDocs.keys()) files.add(f);
 
-    const next = new Map<string, BloodSymbol>();
+    const nextByFile = new Map<string, BloodSymbol[]>();
+    const nextFp = new Map<string, string>();
+    let changed = nextByFile.size !== this.liveByFile.size;
+
     for (const absFile of files) {
-      const openDoc = openDocs.get(absFile);
+      const openDoc = openDocs.get(absFile) ?? Array.from(openDocs.values()).find((d) => pathsEqual(d.uri.fsPath, absFile));
       let source: string;
       if (openDoc) {
         source = openDoc.getText();
@@ -267,84 +346,47 @@ export class BloodWorkspaceIndex {
         ? path.relative(root, absFile).replaceAll(path.sep, '/')
         : path.basename(absFile);
 
-      for (const sym of scanBloodSource(source, relFile)) {
-        next.set(sym.name, {
-          name: sym.name,
-          file: sym.file,
-          module: path.dirname(relFile) === '.' ? '.' : path.dirname(relFile),
-          kind: sym.kind,
-          visibility: sym.visibility,
-          sig: sym.sig,
-          doc: sym.doc,
-          params: sym.params,
-          returnType: sym.returnType,
-          needs: sym.needs,
-          fails: sym.fails,
-          snippet: sym.snippet,
-          isStd: false,
-        });
-
-        // Also parse fields/variants/ops directly for live workspace types & services
-        if (sym.kind === 'service' || sym.kind === 'enum' || sym.kind === 'struct') {
-          const shortName = sym.name.split('.').pop() ?? sym.name;
-          const declIdx = source.search(new RegExp(`\\b${sym.kind}\\s+${shortName}\\b`));
-          if (declIdx !== -1) {
-            const members = parseShowMembers(sym.name, sym.kind, source.slice(declIdx));
-            for (const m of members) {
-              next.set(m.fullName, {
-                name: m.fullName,
-                file: relFile,
-                module: path.dirname(relFile) === '.' ? '.' : path.dirname(relFile),
-                kind: m.kind,
-                visibility: 'pub',
-                sig: m.sig,
-                doc: m.doc || undefined,
-                params: m.params,
-                returnType: m.returnType,
-                needs: m.needs,
-                fails: m.fails,
-                snippet: m.snippet,
-                isStd: false,
-              });
-            }
-          }
-        }
+      const symbols = extractFileSymbols(source, relFile);
+      const fp = fingerprintSymbols(symbols);
+      nextByFile.set(absFile, symbols);
+      nextFp.set(absFile, fp);
+      if (this.liveFingerprints.get(absFile) !== fp) {
+        changed = true;
       }
     }
 
-    this.liveWorkspaceSymbols = next;
-    this.rebuildPrefixTree();
+    if (nextByFile.size !== this.liveByFile.size) changed = true;
+    this.liveByFile = nextByFile;
+    this.liveFingerprints = nextFp;
+    if (changed || this.prefixChildren.size === 0) {
+      this.rebuildDerivedIndexes();
+    }
   }
 
-  /**
-   * Ensures local symbols are scanned immediately for `filePath`, and starts
-   * `blood map` / `std.*` indexing if it hasn't run for this package root yet.
-   */
-  public async ensureWorkspaceReady(filePath: string): Promise<void> {
+  public async ensureWorkspaceReady(filePath: string, waitForStd = false): Promise<void> {
     const prevRoot = this.workspaceRoot;
     const root = this.getRoot(filePath);
-    if (this.liveWorkspaceSymbols.size === 0 || (root && root !== prevRoot)) {
+    if (this.liveByFile.size === 0 || (root && root !== prevRoot)) {
       this.scanLocalWorkspace(filePath);
     }
     if (root && (this.mapWorkspaceSymbols.size === 0 || root !== prevRoot)) {
       if (!this.workspaceRefreshing) {
-        await this.refreshWorkspace(filePath);
+        void this.refreshWorkspace(filePath);
       }
     }
-    if (this.stdLoading) {
+    if (waitForStd && this.stdLoading) {
       await this.stdLoading;
     }
   }
 
   public async refreshWorkspace(hintPath?: string): Promise<void> {
-    // Always update instant live local symbols first (zero subprocess delay!)
     this.scanLocalWorkspace(hintPath);
 
     const binary = resolveBloodBinary();
     const root = this.getRoot(hintPath);
     if (!binary || !root) {
       this.outputChannel.appendLine(
-        `[blood-index] no package.blood found yet (live scan: ${this.liveWorkspaceSymbols.size} symbols)`,
+        `[blood-index] no package.blood found yet (live scan: ${this.mergedWorkspaceList.length} symbols)`,
       );
       this.onDidUpdateEmitter.fire();
       return;
@@ -394,9 +436,9 @@ export class BloodWorkspaceIndex {
         if (toExpand.length > 0) {
           await this.expandBatch(binary, root, toExpand, false);
         }
-        this.rebuildPrefixTree();
+        this.rebuildDerivedIndexes();
         this.outputChannel.appendLine(
-          `[blood-index] workspace ${path.basename(root)}: ${this.getWorkspaceSymbols().length} symbols, namespaces: [${this.getRootNamespaces().filter((n) => n !== 'std').join(', ')}]`,
+          `[blood-index] workspace ${path.basename(root)}: ${this.mergedWorkspaceList.length} symbols, namespaces: [${this.getRootNamespaces().filter((n) => n !== 'std').join(', ')}]`,
         );
         this.onDidUpdateEmitter.fire();
       } catch (err) {
@@ -424,7 +466,6 @@ export class BloodWorkspaceIndex {
     const compilerVersion = versionRes.stdout.trim() || 'unknown';
     const cacheFile = this.cacheDir ? path.join(this.cacheDir, 'std-cache.json') : undefined;
 
-    // Try persistent cache keyed by `blood -V`
     if (cacheFile && fs.existsSync(cacheFile)) {
       try {
         const raw = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) as {
@@ -438,7 +479,7 @@ export class BloodWorkspaceIndex {
           this.stdSymbols = next;
           for (const e of raw.expanded ?? []) this.expandedSymbols.add(e);
           this.stdLoaded = true;
-          this.rebuildPrefixTree();
+          this.rebuildDerivedIndexes();
           this.outputChannel.appendLine(
             `[blood-index] loaded ${next.size} std symbols from cache (${compilerVersion}) in ${Date.now() - start}ms`,
           );
@@ -463,31 +504,30 @@ export class BloodWorkspaceIndex {
       for (const entry of parsed.sigs ?? []) {
         if (!entry.name || isNoisyImplName(entry.name)) continue;
         next.set(entry.name, toSymbol(entry, true));
-        if (entry.kind === 'service') {
-          services.push(entry.name);
-        }
+        if (entry.kind === 'service') services.push(entry.name);
       }
       this.stdSymbols = next;
 
-      // Expand ALL std services in one batched `blood show --json` call (~75ms for 53 services!)
       const expandedOps = await this.expandBatch(binary, root, services, true);
       this.stdLoaded = true;
-      this.rebuildPrefixTree();
+      this.rebuildDerivedIndexes();
       this.outputChannel.appendLine(
         `[blood-index] indexed ${this.stdSymbols.size} std symbols (${services.length} services, ${expandedOps} service ops) in ${Date.now() - start}ms`,
       );
       this.onDidUpdateEmitter.fire();
 
-      // Persist cache to globalStorageUri for instant future startups
       if (cacheFile && this.cacheDir) {
         try {
           fs.mkdirSync(this.cacheDir, { recursive: true });
-          const payload = {
-            version: compilerVersion,
-            symbols: Array.from(this.stdSymbols.values()),
-            expanded: Array.from(this.expandedSymbols).filter((n) => n.startsWith('std.')),
-          };
-          fs.writeFileSync(cacheFile, JSON.stringify(payload), 'utf8');
+          fs.writeFileSync(
+            cacheFile,
+            JSON.stringify({
+              version: compilerVersion,
+              symbols: Array.from(this.stdSymbols.values()),
+              expanded: Array.from(this.expandedSymbols).filter((n) => n.startsWith('std.')),
+            }),
+            'utf8',
+          );
         } catch {
           // ignore cache write failure
         }
@@ -521,8 +561,7 @@ export class BloodWorkspaceIndex {
         if (!parentSym) continue;
         this.expandedSymbols.add(item.name);
 
-        const members = parseShowMembers(item.name, parentSym.kind, item.text);
-        for (const m of members) {
+        for (const m of parseShowMembers(item.name, parentSym.kind, item.text)) {
           if (targetMap.has(m.fullName)) continue;
           targetMap.set(m.fullName, {
             name: m.fullName,
@@ -568,39 +607,45 @@ export class BloodWorkspaceIndex {
 
     const added = await this.expandBatch(binary, root, [fullName], sym.isStd);
     if (added > 0) {
-      this.rebuildPrefixTree();
+      this.rebuildDerivedIndexes();
       this.onDidUpdateEmitter.fire();
     }
   }
 
-  private getMergedWorkspaceMap(): Map<string, BloodSymbol> {
+  /**
+   * Rebuilds memoized `mergedWorkspaceMap`, `mergedWorkspaceList`, `suffixIndex`,
+   * and `prefixChildren` once whenever underlying maps change — making every
+   * subsequent lookup O(1) with zero allocation.
+   */
+  private rebuildDerivedIndexes(): void {
     const merged = new Map<string, BloodSymbol>();
     for (const [k, v] of this.mapWorkspaceSymbols) {
       merged.set(k, v);
     }
-    // Live local scan overrides signatures/adds newly typed symbols even before save!
-    for (const [k, live] of this.liveWorkspaceSymbols) {
-      const existing = merged.get(k);
-      if (!existing) {
-        merged.set(k, live);
-      } else {
-        merged.set(k, {
-          ...existing,
-          sig: live.sig || existing.sig,
-          doc: live.doc ?? existing.doc,
-          params: live.params,
-          returnType: live.returnType,
-          needs: live.needs,
-          fails: live.fails,
-          snippet: live.snippet ?? existing.snippet,
-        });
+    for (const list of this.liveByFile.values()) {
+      for (const live of list) {
+        const existing = merged.get(live.name);
+        if (!existing) {
+          merged.set(live.name, live);
+        } else {
+          merged.set(live.name, {
+            ...existing,
+            sig: live.sig || existing.sig,
+            doc: live.doc ?? existing.doc,
+            params: live.params,
+            returnType: live.returnType,
+            needs: live.needs,
+            fails: live.fails,
+            snippet: live.snippet ?? existing.snippet,
+          });
+        }
       }
     }
-    return merged;
-  }
 
-  private rebuildPrefixTree(): void {
+    const list = Array.from(merged.values());
+    const suffix = new Map<string, BloodSymbol>();
     const tree = new Map<string, Map<string, PrefixChild>>();
+
     const addChild = (parent: string, label: string, fullName: string, symbol?: BloodSymbol) => {
       let bucket = tree.get(parent);
       if (!bucket) {
@@ -609,12 +654,7 @@ export class BloodWorkspaceIndex {
       }
       const existing = bucket.get(label);
       if (!existing) {
-        bucket.set(label, {
-          label,
-          fullName,
-          isNamespace: !symbol,
-          symbol,
-        });
+        bucket.set(label, { label, fullName, isNamespace: !symbol, symbol });
       } else if (symbol && !existing.symbol) {
         existing.symbol = symbol;
         existing.isNamespace = false;
@@ -624,15 +664,22 @@ export class BloodWorkspaceIndex {
     const insert = (sym: BloodSymbol) => {
       const parts = sym.name.split('.');
       for (let i = 0; i < parts.length; i++) {
-        const parent = parts.slice(0, i).join('.');
-        const label = parts[i];
-        const fullName = parts.slice(0, i + 1).join('.');
-        addChild(parent, label, fullName, i === parts.length - 1 ? sym : undefined);
+        addChild(parts.slice(0, i).join('.'), parts[i], parts.slice(0, i + 1).join('.'), i === parts.length - 1 ? sym : undefined);
       }
     };
 
-    for (const sym of this.getMergedWorkspaceMap().values()) insert(sym);
-    for (const sym of this.stdSymbols.values()) insert(sym);
+    for (const sym of list) {
+      insert(sym);
+      const short = sym.name.split('.').pop();
+      if (short && !suffix.has(short)) suffix.set(short, sym);
+    }
+    for (const sym of this.stdSymbols.values()) {
+      insert(sym);
+    }
+
+    this.mergedWorkspaceMap = merged;
+    this.mergedWorkspaceList = list;
+    this.suffixIndex = suffix;
     this.prefixChildren = tree;
   }
 
@@ -646,18 +693,18 @@ export class BloodWorkspaceIndex {
   }
 
   public getSymbol(fullName: string): BloodSymbol | undefined {
-    return this.getMergedWorkspaceMap().get(fullName) ?? this.stdSymbols.get(fullName);
+    return this.mergedWorkspaceMap.get(fullName) ?? this.stdSymbols.get(fullName);
   }
 
   public getWorkspaceSymbols(): BloodSymbol[] {
-    return Array.from(this.getMergedWorkspaceMap().values());
+    return this.mergedWorkspaceList;
   }
 
   public getWorkspaceSymbolsForFile(filePath: string): BloodSymbol[] {
     const base = path.basename(filePath);
     const root = this.workspaceRoot;
     const rel = root ? path.relative(root, filePath).replaceAll(path.sep, '/') : base;
-    return this.getWorkspaceSymbols().filter(
+    return this.mergedWorkspaceList.filter(
       (s) => s.file === rel || s.file === base || s.file.endsWith(`/${base}`),
     );
   }
@@ -666,7 +713,7 @@ export class BloodWorkspaceIndex {
     const results: BloodSymbol[] = [];
     const suffix = `.${typeName}.`;
     const prefix = `${typeName}.`;
-    for (const sym of this.getWorkspaceSymbols()) {
+    for (const sym of this.mergedWorkspaceList) {
       if (sym.kind !== 'fn') continue;
       if (sym.name.startsWith(prefix) || sym.name.includes(suffix)) {
         results.push(sym);
@@ -680,14 +727,7 @@ export class BloodWorkspaceIndex {
   }
 
   public resolveSymbolBySuffix(name: string): BloodSymbol | undefined {
-    const direct = this.getSymbol(name);
-    if (direct) return direct;
-    for (const sym of this.getWorkspaceSymbols()) {
-      if (sym.name.endsWith(`.${name}`)) {
-        return sym;
-      }
-    }
-    return undefined;
+    return this.getSymbol(name) ?? this.suffixIndex.get(name);
   }
 
   public dispose(): void {

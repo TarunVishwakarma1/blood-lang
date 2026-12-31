@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Blood Manifest",
+  "scopeName": "source.blood-manifest",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#booleans" },
+    { "include": "#numbers" },
+    { "include": "#constructors" },
+    { "include": "#variants" },
+    { "include": "#fields" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.double-slash.blood-manifest", "match": "//.*$" }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.blood-manifest",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.blood-manifest", "match": "\\\\." }
+      ]
+    },
+    "booleans": {
+      "name": "constant.language.boolean.blood-manifest",
+      "match": "\\b(true|false)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.integer.blood-manifest",
+      "match": "\\b[0-9][0-9_]*\\b"
+    },
+    "constructors": {
+      "name": "entity.name.type.struct.blood-manifest",
+      "match": "\\b(Package|Workspace|Dep|Grant|Batch|Windows)\\b"
+    },
+    "variants": {
+      "name": "constant.language.enum.blood-manifest",
+      "match": "\\.(Blood|Path|Git|Fs|Net|Process|Env|Stdio|Tty|Clock|Random|Db|Scheduler|Test|Leaf|All|None|[A-Z][a-zA-Z0-9_]*)\\b"
+    },
+    "fields": {
+      "match": "\\b([a-z_][a-z0-9_]*)\\s*(?=:)",
+      "captures": {
+        "1": { "name": "variable.other.property.blood-manifest" }
+      }
+    },
+    "punctuation": {
+      "patterns": [
+        { "name": "punctuation.separator.key-value.blood-manifest", "match": ":" },
+        { "name": "punctuation.separator.comma.blood-manifest", "match": "," }
+      ]
+    }
+  }
+}

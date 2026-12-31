@@ -14,7 +14,7 @@ export interface ParsedMember {
 function findHeaderBody(text: string, declKind: 'service' | 'enum' | 'struct'): string | undefined {
   // Scan line-by-line skipping comments so words inside `///` docs never match.
   const regex = new RegExp(`^\\s*(?:@[a-zA-Z_][a-zA-Z0-9_]*(?:\\([^)]*\\))?\\s*)*(?:pub\\s+|priv\\s+)?(?:shareable\\s+|extern\\s+|linear\\s+)*\\b${declKind}\\b`);
-  const lines = text.split('\n');
+  const lines = text.split(/\r?\n/);
   let offset = 0;
   let headerOffset = -1;
   for (const rawLine of lines) {
@@ -119,7 +119,7 @@ function cleanDoc(lines: string[]): string {
  */
 function iterTopLevelItems(body: string): Array<{ doc: string; line: string }> {
   const results: Array<{ doc: string; line: string }> = [];
-  const lines = body.split('\n');
+  const lines = body.split(/\r?\n/);
   let depth = 0;
   let docLines: string[] = [];
   let currentItem = '';

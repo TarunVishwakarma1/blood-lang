@@ -1,3 +1,4 @@
+import { findAlwaysFailingFunctions, findUnreachableRanges } from '../diagnostics/unreachable.js';
 import { formatBlood } from '../formatter/core.js';
 import { scanBloodSource } from '../index/localScanner.js';
 import { parseShowMembers } from '../index/showParser.js';
@@ -102,6 +103,13 @@ test('showParser extracts enum variants and struct fields', () => {
   assertEq(fields.map((f) => f.label).join(','), 'kind,path', 'struct fields');
 });
 
+test('showParser handles Windows CRLF line endings cleanly', () => {
+  const crlf = 'pub service Demo {\r\n    fn ping() -> bool;\r\n}\r\n';
+  const ops = parseShowMembers('Demo', 'service', crlf);
+  assertEq(ops.length, 1, 'crlf op count');
+  assertEq(ops[0].label, 'ping', 'crlf op label');
+});
+
 test('localScanner extracts namespace, fn, needs/fails, returnType, and snippets', () => {
   const src = [
     'namespace greeting',
@@ -165,6 +173,42 @@ test('scope-aware rename/references separates local vars from namespace.fn symbo
   assertEq(qInMain.map((o) => o.line).join(','), '4', 'only greeting.greet in main');
   const qInGreeting = findScopedOccurrences(greetingSrc, qTarget, false);
   assertEq(qInGreeting.map((o) => o.line).join(','), '1', 'decl in greeting');
+});
+
+test('unreachable analyzer flags code after fail, return, and always-failing calls', () => {
+  const libSrc = [
+    'namespace greeting',
+    'pub fn farewell() fails { std.sys.IoError } {',
+    '    fail std.sys.IoError { kind: .NotFound, path: "g" }',
+    '}',
+  ].join('\n');
+  const alwaysFailing = new Set(findAlwaysFailingFunctions(libSrc));
+  assert(alwaysFailing.has('greeting.farewell'), 'detected always-failing greeting.farewell');
+
+  const mainSrc = [
+    'namespace hello',
+    'pub fn direct() fails { std.sys.IoError } {',
+    '    fail std.sys.IoError { kind: .NotFound, path: "x" }',
+    '    let dead: u64 = 1',
+    '    let _ = dead',
+    '}',
+    'pub fn caller() fails { std.sys.IoError } {',
+    '    greeting.farewell()?',
+    '    let also_dead: u64 = 2',
+    '    let _ = also_dead',
+    '}',
+    'pub fn guarded(flag: bool) fails { std.sys.IoError } {',
+    '    if flag {',
+    '        fail std.sys.IoError { kind: .NotFound, path: "y" }',
+    '    }',
+    '    let alive: u64 = 3',
+    '    let _ = alive',
+    '}',
+  ].join('\n');
+  const findings = findUnreachableRanges(mainSrc, alwaysFailing);
+  assertEq(findings.length, 2, 'two unreachable spans (direct + caller, not guarded)');
+  assertEq(`${findings[0].startLine}-${findings[0].endLine}`, '3-4', 'direct dead lines');
+  assertEq(`${findings[1].startLine}-${findings[1].endLine}`, '8-9', 'caller dead lines');
 });
 
 console.log(`\n${passed} unit test(s) passed.`);

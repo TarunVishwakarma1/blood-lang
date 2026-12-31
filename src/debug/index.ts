@@ -19,7 +19,8 @@ export function registerBloodDebug(outputChannel: vscode.OutputChannel): vscode.
       return;
     }
 
-    const outBin = path.join(root, '.blood-debug-bin');
+    const exeSuffix = process.platform === 'win32' ? '.exe' : '';
+    const outBin = path.join(root, `.blood-debug-bin${exeSuffix}`);
     outputChannel.show(true);
     outputChannel.appendLine(`\n$ blood build --dev --symbols -o ${outBin}`);
 

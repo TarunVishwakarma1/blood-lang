@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { findBloodRoot } from '../bloodCli.js';
+import { findBloodRoot, pathsEqual } from '../bloodCli.js';
 import { findScopedOccurrences, resolveScopeTarget } from '../index/tokenSearch.js';
 
 function listBloodFiles(dir: string, out: string[] = []): string[] {
@@ -57,7 +57,7 @@ export function registerBloodRename(): vscode.Disposable {
 
         const edit = new vscode.WorkspaceEdit();
         for (const absFile of files) {
-          const open = vscode.workspace.textDocuments.find((d) => d.uri.fsPath === absFile);
+          const open = vscode.workspace.textDocuments.find((d) => pathsEqual(d.uri.fsPath, absFile));
           let source: string;
           if (open) {
             source = open.getText();
@@ -69,7 +69,7 @@ export function registerBloodRename(): vscode.Disposable {
             }
           }
 
-          const occurrences = findScopedOccurrences(source, target, absFile === document.uri.fsPath);
+          const occurrences = findScopedOccurrences(source, target, pathsEqual(absFile, document.uri.fsPath));
           if (occurrences.length === 0) continue;
           const uri = vscode.Uri.file(absFile);
           for (const occ of occurrences) {

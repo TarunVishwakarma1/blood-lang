@@ -87,8 +87,8 @@
       },
       {
         "language": "blood-manifest",
-        "scopeName": "source.blood",
-        "path": "./syntaxes/blood.tmLanguage.json"
+        "scopeName": "source.blood-manifest",
+        "path": "./syntaxes/blood-manifest.tmLanguage.json"
       }
     ],
     "viewsContainers": {
@@ -341,6 +341,17 @@
     },
     "configurationDefaults": {
       "[blood]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.defaultFormatter": "TarunVishwakarma.blood-toolkit",
+        "editor.formatOnSave": true,
+        "editor.quickSuggestions": {
+          "other": true,
+          "comments": false,
+          "strings": true
+        }
+      },
+      "[blood-manifest]": {
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
         "editor.defaultFormatter": "TarunVishwakarma.blood-toolkit",

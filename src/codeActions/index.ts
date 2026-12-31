@@ -251,6 +251,23 @@ export function registerBloodCodeActions(): vscode.Disposable {
             }
           }
 
+          if (code === 'unreachable_code') {
+            const removeDead = new vscode.CodeAction(
+              'Remove unreachable code',
+              vscode.CodeActionKind.QuickFix,
+            );
+            removeDead.diagnostics = [diag];
+            removeDead.isPreferred = true;
+            const dEdit = new vscode.WorkspaceEdit();
+            const endLine = Math.min(document.lineCount - 1, diag.range.end.line);
+            const deleteRange = endLine + 1 < document.lineCount
+              ? new vscode.Range(diag.range.start.line, 0, endLine + 1, 0)
+              : new vscode.Range(diag.range.start.line, 0, endLine, document.lineAt(endLine).text.length);
+            dEdit.delete(document.uri, deleteRange);
+            removeDead.edit = dEdit;
+            actions.push(removeDead);
+          }
+
           if (diag.source === 'blood lint') {
             const lintFix = new vscode.CodeAction(
               'Run Blood: Lint and Fix Package',

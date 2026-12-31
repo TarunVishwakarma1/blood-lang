@@ -28,7 +28,7 @@ function escapeHtml(text: string): string {
 }
 
 function renderMarkdownLite(md: string): string {
-  const lines = md.split('\n');
+  const lines = md.split(/\r?\n/);
   const html: string[] = [];
   let inCode = false;
   let codeLang = '';

@@ -69,19 +69,42 @@ export interface BloodCommandResult {
   stderr: string;
 }
 
+/**
+ * Normalizes a filesystem path for cross-platform comparison (handles Windows drive-letter casing).
+ */
+export function normalizeFsPath(p: string): string {
+  const normalized = path.normalize(p);
+  return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+}
+
+export function pathsEqual(a: string, b: string): boolean {
+  return normalizeFsPath(a) === normalizeFsPath(b);
+}
+
+export function isPathInside(child: string, root: string): boolean {
+  const rel = path.relative(normalizeFsPath(root), normalizeFsPath(child));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 export function runBlood(
   binary: string,
   args: string[],
   cwd: string,
+  signal?: AbortSignal,
 ): Promise<BloodCommandResult> {
   return new Promise((resolve) => {
-    execFile(binary, args, { cwd, maxBuffer: 25 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (!err) {
-        resolve({ exitCode: 0, stdout, stderr });
-        return;
-      }
-      const code = typeof err.code === 'number' ? err.code : 1;
-      resolve({ exitCode: code, stdout, stderr });
-    });
+    execFile(
+      binary,
+      args,
+      { cwd, maxBuffer: 25 * 1024 * 1024, signal },
+      (err, stdout, stderr) => {
+        if (!err) {
+          resolve({ exitCode: 0, stdout, stderr });
+          return;
+        }
+        const code = typeof err.code === 'number' ? err.code : 1;
+        resolve({ exitCode: code, stdout, stderr });
+      },
+    );
   });
 }

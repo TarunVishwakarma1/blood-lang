@@ -52,11 +52,11 @@ export function registerBloodFormatter(): vscode.Disposable[] {
 
   return [
     vscode.languages.registerDocumentFormattingEditProvider(
-      { scheme: 'file', language: 'blood' },
+      [{ scheme: 'file', language: 'blood' }, { scheme: 'file', language: 'blood-manifest' }],
       { provideDocumentFormattingEdits: formatDocument },
     ),
     vscode.languages.registerDocumentRangeFormattingEditProvider(
-      { scheme: 'file', language: 'blood' },
+      [{ scheme: 'file', language: 'blood' }, { scheme: 'file', language: 'blood-manifest' }],
       { provideDocumentRangeFormattingEdits: formatRange },
     ),
   ];

@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { findBloodRoot, resolveBloodBinary, runBlood } from '../bloodCli.js';
+import { findBloodRoot, pathsEqual, resolveBloodBinary, runBlood } from '../bloodCli.js';
 import { findScopedOccurrences, resolveScopeTarget } from '../index/tokenSearch.js';
 
 interface ShowCallersJson {
@@ -66,7 +66,7 @@ export function registerBloodReferences(): vscode.Disposable {
         };
 
         for (const absFile of files) {
-          const open = vscode.workspace.textDocuments.find((d) => d.uri.fsPath === absFile);
+          const open = vscode.workspace.textDocuments.find((d) => pathsEqual(d.uri.fsPath, absFile));
           let source: string;
           if (open) {
             source = open.getText();
@@ -77,7 +77,7 @@ export function registerBloodReferences(): vscode.Disposable {
               continue;
             }
           }
-          const isSame = absFile === document.uri.fsPath;
+          const isSame = pathsEqual(absFile, document.uri.fsPath);
           for (const occ of findScopedOccurrences(source, target, isSame)) {
             pushLoc(absFile, occ.line, occ.startCol, occ.endCol);
           }

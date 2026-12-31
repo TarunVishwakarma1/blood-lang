@@ -2,7 +2,23 @@
 
 All notable changes to the **Blood Toolkit** VS Code extension (`TarunVishwakarma.blood-toolkit`) are documented here.
 
-## [Unreleased]
+## [0.5.1] - 2026-12-31
+### Added
+- **Full `package.blood` & `workspace.blood` manifest support** — dedicated `blood-manifest.tmLanguage.json` grammar, all 14 `Package` / 4 `Workspace` fields, `Dep`/`Grant`/`Batch`/`Windows` constructors, `.Blood`/`.Path`/`.Git` & capability dot completions, offline catalog search (`blood pkg search`), inline diagnostics, hover docs, accurate `Dep` CodeLens, and `formatOnSave`.
+- **Live unreachable-code & always-failing analyzer** — dims and warns on dead code after unconditional `fail`, `return`, `break`, `continue`, or calls to always-failing functions (`greeting.farewell()?`), with instant cross-file updates and a **Remove unreachable code** Quick Fix.
+- **Lazy range-based semantic tokens** — switched to `registerDocumentRangeSemanticTokensProvider` so files of any size highlight smoothly for the visible viewport only.
+- **Windows CI coverage** — added `windows-latest` to `.github/workflows/ci.yml` plus a CRLF regression test.
+
+### Fixed
+- **Outline & Hotspots sidebar** — updated parser to match `blood map --hotspots --smells --json` grouped metric buckets (`Most Called`, `Highest Complexity`, `Largest Functions`, `One-Caller Wrappers`, `High Wrapper Ratio`, `No Production Callers`) with click-to-jump to function lines.
+- **Windows compatibility** — drive-letter colons in `workspace_refused` / `blood check` diagnostics, case-insensitive path comparisons, `.exe` suffix for debug builds, and CRLF line splits across parsers.
+
+### Performance
+- Eliminated per-keystroke disk scans with per-file caching in `workspaceIndex.ts` and `unreachableDiagnostics.ts`.
+- Memoized merged workspace symbol maps & suffix lookups (`O(1)`).
+- Reused persistent temp mirrors for live diagnostics, added `AbortSignal` cancellation for stale `blood` processes, skipped `blood lint` mid-typing, and made extension activation non-blocking.
+
+## [0.5.0] - 2026-12-31
 ### Added
 - **Marketplace branding & Getting Started Walkthrough** (`galleryBanner`, `keywords`, interactive 5-step walkthrough).
 - **Distinct manifest icons** for `package.blood` and `workspace.blood` (`blood-manifest` language ID).

@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { findBloodRoot, resolveBloodBinary, runBlood } from '../bloodCli.js';
+import { findBloodRoot, isPathInside, pathsEqual, resolveBloodBinary, runBlood } from '../bloodCli.js';
 
 function copyDirClean(src: string, dst: string): void {
   fs.mkdirSync(dst, { recursive: true });
@@ -19,7 +19,7 @@ function copyDirClean(src: string, dst: string): void {
 
 function getSpanRange(absFile: string, line: number, col: number, fallbackWidth = 1): vscode.Range {
   let lineText: string | undefined;
-  const open = vscode.workspace.textDocuments.find((d) => d.uri.fsPath === absFile);
+  const open = vscode.workspace.textDocuments.find((d) => pathsEqual(d.uri.fsPath, absFile));
   if (open && line < open.lineCount) {
     lineText = open.lineAt(line).text;
   } else {
@@ -86,7 +86,10 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
   public readonly collection: vscode.DiagnosticCollection;
   private readonly outputChannel: vscode.OutputChannel;
   private debounceTimer: NodeJS.Timeout | undefined;
+  private activeAbort: AbortController | undefined;
   private runSequence = 0;
+  private readonly tempMirrors = new Map<string, string>();
+  private readonly lastLintByFile = new Map<string, vscode.Diagnostic[]>();
   private readonly onDidUpdateEmitter = new vscode.EventEmitter<DiagnosticSummary>();
   public readonly onDidUpdate = this.onDidUpdateEmitter.event;
   public readonly fixableFindings = new Map<string, BloodLintFinding[]>();
@@ -96,7 +99,7 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
     this.collection = vscode.languages.createDiagnosticCollection('blood');
   }
 
-  public scheduleRefresh(filePath: string, delayMs = 250): void {
+  public scheduleRefresh(filePath: string, delayMs = 250, liveOnly = false): void {
     const enabled = vscode.workspace
       .getConfiguration('blood')
       .get<boolean>('diagnostics.enabled', true);
@@ -110,16 +113,44 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
       clearTimeout(this.debounceTimer);
     }
     this.debounceTimer = setTimeout(() => {
-      void this.refresh(filePath);
+      void this.refresh(filePath, liveOnly);
     }, delayMs);
   }
 
-  public async refresh(filePath: string): Promise<void> {
+  private getOrSyncTempMirror(root: string, dirtyDocs: vscode.TextDocument[]): string | undefined {
+    try {
+      let tempRoot = this.tempMirrors.get(root);
+      if (!tempRoot || !fs.existsSync(tempRoot)) {
+        tempRoot = path.join(os.tmpdir(), `blood-live-check-${process.pid}-${this.tempMirrors.size}`);
+        fs.rmSync(tempRoot, { recursive: true, force: true });
+        copyDirClean(root, tempRoot);
+        this.tempMirrors.set(root, tempRoot);
+      }
+      for (const doc of dirtyDocs) {
+        const rel = path.relative(root, doc.uri.fsPath);
+        const dst = path.join(tempRoot, rel);
+        fs.mkdirSync(path.dirname(dst), { recursive: true });
+        fs.writeFileSync(dst, doc.getText(), 'utf8');
+      }
+      return tempRoot;
+    } catch {
+      return undefined;
+    }
+  }
+
+  public async refresh(filePath: string, liveOnly = false): Promise<void> {
     const binary = resolveBloodBinary();
     const root = findBloodRoot(filePath);
     if (!binary || !root) {
       return;
     }
+
+    // Abort any still-running stale `blood check` / `blood lint` process
+    if (this.activeAbort) {
+      this.activeAbort.abort();
+    }
+    const abort = new AbortController();
+    this.activeAbort = abort;
 
     const seq = ++this.runSequence;
     const liveEnabled = vscode.workspace
@@ -127,40 +158,39 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
       .get<boolean>('diagnostics.live', true);
     const dirtyBloodDocs = liveEnabled
       ? vscode.workspace.textDocuments.filter(
-          (d) => d.languageId === 'blood' && d.isDirty && d.uri.fsPath.startsWith(root),
+          (d) => d.languageId === 'blood' && d.isDirty && isPathInside(d.uri.fsPath, root),
         )
       : [];
 
     let checkCwd = root;
     let tempRoot: string | undefined;
     if (dirtyBloodDocs.length > 0) {
-      try {
-        tempRoot = path.join(os.tmpdir(), `blood-live-check-${process.pid}`);
-        fs.rmSync(tempRoot, { recursive: true, force: true });
-        copyDirClean(root, tempRoot);
-        for (const doc of dirtyBloodDocs) {
-          const rel = path.relative(root, doc.uri.fsPath);
-          const dst = path.join(tempRoot, rel);
-          fs.mkdirSync(path.dirname(dst), { recursive: true });
-          fs.writeFileSync(dst, doc.getText(), 'utf8');
-        }
-        checkCwd = tempRoot;
-      } catch {
-        tempRoot = undefined;
-        checkCwd = root;
+      tempRoot = this.getOrSyncTempMirror(root, dirtyBloodDocs);
+      if (tempRoot) checkCwd = tempRoot;
+    } else {
+      // No dirty docs: sync clean saved file if mirror exists later
+      const existingMirror = this.tempMirrors.get(root);
+      if (existingMirror) {
+        try {
+          const rel = path.relative(root, filePath);
+          const dst = path.join(existingMirror, rel);
+          if (fs.existsSync(filePath)) {
+            fs.mkdirSync(path.dirname(dst), { recursive: true });
+            fs.copyFileSync(filePath, dst);
+          }
+        } catch { /* ignore */ }
       }
     }
 
+    const skipLint = liveOnly && dirtyBloodDocs.length > 0;
     const [checkRes, lintRes] = await Promise.all([
-      runBlood(binary, ['check', '--json', '--all-errors'], checkCwd),
-      runBlood(binary, ['lint', '--json'], checkCwd),
+      runBlood(binary, ['check', '--json', '--all-errors'], checkCwd, abort.signal),
+      skipLint
+        ? Promise.resolve({ exitCode: 0, stdout: '', stderr: '' })
+        : runBlood(binary, ['lint', '--json'], checkCwd, abort.signal),
     ]);
 
-    if (tempRoot) {
-      try { fs.rmSync(tempRoot, { recursive: true, force: true }); } catch { /* ignore */ }
-    }
-
-    if (seq !== this.runSequence) {
+    if (seq !== this.runSequence || abort.signal.aborted) {
       return;
     }
 
@@ -183,9 +213,13 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
       try {
         const parsed = JSON.parse(checkRes.stdout) as BloodCheckJson;
         if (parsed.error === 'workspace_refused' && parsed.message) {
-          const match = parsed.message.match(/^([^:]+):\s*(\d+):(\d+):\s*(.+)$/);
+          const match = parsed.message.match(/^(.+?):\s*(\d+):(\d+):\s*(.+)$/);
           if (match) {
-            const abs = path.isAbsolute(match[1]) ? match[1] : path.join(root, match[1]);
+            let filePath = match[1].trim();
+            if (tempRoot && isPathInside(filePath, tempRoot)) {
+              filePath = path.join(root, path.relative(tempRoot, filePath));
+            }
+            const abs = path.isAbsolute(filePath) ? filePath : path.join(root, filePath);
             const line = Math.max(0, Number(match[2]) - 1);
             const col = Math.max(0, Number(match[3]) - 1);
             const diag = new vscode.Diagnostic(
@@ -218,8 +252,17 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
       }
     }
 
-    // Parse `blood lint --json`
-    if (lintRes.stdout.trim()) {
+    // Parse `blood lint --json` (or preserve last lint findings during fast live-only edits)
+    if (skipLint) {
+      for (const [abs, list] of this.lastLintByFile) {
+        for (const diag of list) {
+          addDiag(abs, diag);
+          if (diag.severity === vscode.DiagnosticSeverity.Error) errors++;
+          else if (diag.severity === vscode.DiagnosticSeverity.Warning) warnings++;
+        }
+      }
+    } else if (lintRes.stdout.trim()) {
+      this.lastLintByFile.clear();
       try {
         const parsed = JSON.parse(lintRes.stdout) as BloodLintJson;
         for (const finding of parsed.findings ?? []) {
@@ -249,6 +292,9 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
           diag.source = 'blood lint';
           diag.code = finding.rule;
           addDiag(abs, diag);
+          const cached = this.lastLintByFile.get(abs) ?? [];
+          cached.push(diag);
+          this.lastLintByFile.set(abs, cached);
 
           if (severity === vscode.DiagnosticSeverity.Error) errors++;
           else if (severity === vscode.DiagnosticSeverity.Warning) warnings++;
@@ -264,6 +310,8 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
           `[blood-diag] failed to parse lint JSON: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
+    } else {
+      this.lastLintByFile.clear();
     }
 
     this.collection.clear();
@@ -277,9 +325,9 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
     raw: string,
     root: string,
   ): { file: string; diagnostic: vscode.Diagnostic } | undefined {
-    const firstLine = raw.split('\n')[0]?.trim() ?? raw.trim();
-    const headerMatch = firstLine.match(/^\[[^\]]+\]\s+(?:rejected\s+)?([a-z0-9_]+):\s*(.+?)\s+at\s+([^:\s]+):(\d+):(\d+)/i);
-    const arrowMatch = raw.match(/-->\s+([^:\s]+):(\d+):(\d+)/);
+    const firstLine = raw.split(/\r?\n/)[0]?.trim() ?? raw.trim();
+    const headerMatch = firstLine.match(/^\[[^\]]+\]\s+(?:rejected\s+)?([a-z0-9_]+):\s*(.+?)\s+at\s+([a-zA-Z]:[\\/][^:\s]+|[^:\s]+):(\d+):(\d+)/i);
+    const arrowMatch = raw.match(/-->\s+([a-zA-Z]:[\\/][^:\s]+|[^:\s]+):(\d+):(\d+)/);
 
     let file = '';
     let line = 0;
@@ -313,6 +361,13 @@ export class BloodDiagnosticsManager implements vscode.Disposable {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
     }
+    if (this.activeAbort) {
+      this.activeAbort.abort();
+    }
+    for (const mirror of this.tempMirrors.values()) {
+      try { fs.rmSync(mirror, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
+    this.tempMirrors.clear();
     this.collection.dispose();
     this.onDidUpdateEmitter.dispose();
   }

@@ -5,6 +5,7 @@ import { registerBloodCommands } from './commands/index.js';
 import { registerBloodCompletions } from './completions/index.js';
 import { registerBloodDebug } from './debug/index.js';
 import { BloodDiagnosticsManager } from './diagnostics/index.js';
+import { BloodUnreachableDiagnostics } from './diagnostics/unreachableDiagnostics.js';
 import { registerBloodEffectGraph } from './effects/callGraph.js';
 import { registerBloodEffectTrace } from './effects/index.js';
 import { registerBloodFormatter } from './formatter/index.js';
@@ -29,6 +30,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const outputChannel = vscode.window.createOutputChannel('Blood', { log: true });
   const index = new BloodWorkspaceIndex(outputChannel, context.globalStorageUri.fsPath);
   const diagnostics = new BloodDiagnosticsManager(outputChannel);
+  const unreachable = new BloodUnreachableDiagnostics();
   const testController = new BloodTestController(outputChannel);
   const hotspots = new BloodHotspotsProvider();
   lspManager = new BloodLspManager(outputChannel);
@@ -38,6 +40,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const triggerRefresh = (uri: vscode.Uri) => {
     void index.refreshWorkspace(uri.fsPath);
     diagnostics.scheduleRefresh(uri.fsPath);
+    unreachable.refreshWorkspace(uri.fsPath);
     void testController.discoverAll(uri.fsPath);
     void hotspots.refresh(uri.fsPath);
   };
@@ -46,6 +49,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     outputChannel,
     index,
     diagnostics,
+    unreachable,
     testController,
     hotspots,
     lspManager,
@@ -80,18 +84,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (doc.languageId === 'blood') {
         void index.refreshWorkspace(doc.uri.fsPath);
         diagnostics.scheduleRefresh(doc.uri.fsPath, 100);
+        unreachable.refreshDocument(doc);
         void testController.discoverAll(doc.uri.fsPath);
         void hotspots.refresh(doc.uri.fsPath);
       }
     }),
     vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.document.languageId === 'blood') {
+        unreachable.updateDocument(event.document);
         if (scanTimer) clearTimeout(scanTimer);
         scanTimer = setTimeout(() => {
-          index.scanLocalWorkspace(event.document.uri.fsPath);
+          index.updateDocument(event.document);
         }, 120);
         if (vscode.workspace.getConfiguration('blood').get<boolean>('diagnostics.live', true)) {
-          diagnostics.scheduleRefresh(event.document.uri.fsPath, 750);
+          diagnostics.scheduleRefresh(event.document.uri.fsPath, 600, true);
         }
       }
     }),
@@ -99,6 +105,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (doc.languageId === 'blood') {
         void index.refreshWorkspace(doc.uri.fsPath);
         diagnostics.scheduleRefresh(doc.uri.fsPath, 100);
+        unreachable.refreshDocument(doc);
         void testController.discoverAll(doc.uri.fsPath);
         void hotspots.refresh(doc.uri.fsPath);
       }
@@ -123,16 +130,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   const activeDoc = vscode.window.activeTextEditor?.document;
-  outputChannel.appendLine('[blood] extension activated (v0.4.0)');
-  await Promise.all([
-    lspManager.start(),
-    index.refreshWorkspace(activeDoc?.uri.fsPath),
-    testController.discoverAll(activeDoc?.uri.fsPath),
-    hotspots.refresh(activeDoc?.uri.fsPath),
-  ]);
+  outputChannel.appendLine('[blood] extension activated (v0.5.0)');
+
+  // Fire heavy indexing/discovery in the background so activation finishes immediately
+  void lspManager.start();
+  void index.refreshWorkspace(activeDoc?.uri.fsPath);
+  void testController.discoverAll(activeDoc?.uri.fsPath);
+  void hotspots.refresh(activeDoc?.uri.fsPath);
 
   if (activeDoc?.languageId === 'blood') {
     diagnostics.scheduleRefresh(activeDoc.uri.fsPath, 50);
+    unreachable.refreshDocument(activeDoc);
   }
 }
 

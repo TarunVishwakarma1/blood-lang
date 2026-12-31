@@ -5,6 +5,7 @@ const files = [
   'tsconfig.json',
   'language-configuration.json',
   'syntaxes/blood.tmLanguage.json',
+  'syntaxes/blood-manifest.tmLanguage.json',
   '.vscode/launch.json',
   '.vscode/tasks.json',
 ];
