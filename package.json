@@ -2,7 +2,7 @@
   "name": "blood-toolkit",
   "displayName": "Blood Toolkit",
   "description": "Full language support for Blood: LSP, auto-formatter, live diagnostics, quick fixes, inlay hints, semantic tokens, Test Explorer, scope-aware references/rename, guide viewer, effect trace, hotspots view, debugging, completions, and file icons.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "TarunVishwakarma",
   "license": "MIT",
   "icon": "icons/blood.png",
