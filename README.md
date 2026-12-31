@@ -1,4 +1,4 @@
-# Blood for VS Code (`blood-lang`)
+# Blood Toolkit for VS Code (`blood-toolkit`)
 
 Full-featured VS Code extension for the [Blood](https://blood-lang.org) programming language (`v0.4.0`), combining `blood lsp --stdio` with live compiler queries (`blood check`, `blood lint`, `blood map`, `blood show`, `blood test`, `blood build`, `blood guide`, `blood pkg`).
 

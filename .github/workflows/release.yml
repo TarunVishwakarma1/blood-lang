@@ -24,9 +24,9 @@ jobs:
         if: env.VSCE_PAT != ''
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
-        run: npx --yes @vscode/vsce publish --no-dependencies --packagePath blood-lang-*.vsix -p "$VSCE_PAT"
+        run: npx --yes @vscode/vsce publish --no-dependencies --packagePath blood-toolkit-*.vsix -p "$VSCE_PAT"
       - name: Publish to Open VSX
         if: env.OVSX_PAT != ''
         env:
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: npx --yes ovsx publish blood-lang-*.vsix -p "$OVSX_PAT"
+        run: npx --yes ovsx publish blood-toolkit-*.vsix -p "$OVSX_PAT"

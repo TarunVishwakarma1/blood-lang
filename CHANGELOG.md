@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the **Blood** VS Code extension (`TarunVishwakarma.blood-lang`) are documented here.
+All notable changes to the **Blood Toolkit** VS Code extension (`TarunVishwakarma.blood-toolkit`) are documented here.
 
 ## [0.4.0] - 2026-12-30
 ### Added

@@ -1,6 +1,6 @@
 {
-  "name": "blood-lang",
-  "displayName": "Blood",
+  "name": "blood-toolkit",
+  "displayName": "Blood Toolkit",
   "description": "Full language support for Blood: LSP, auto-formatter, live diagnostics, quick fixes, inlay hints, semantic tokens, Test Explorer, scope-aware references/rename, guide viewer, effect trace, hotspots view, debugging, completions, and file icons.",
   "version": "0.4.0",
   "publisher": "TarunVishwakarma",
@@ -175,7 +175,7 @@
       "[blood]": {
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
-        "editor.defaultFormatter": "TarunVishwakarma.blood-lang",
+        "editor.defaultFormatter": "TarunVishwakarma.blood-toolkit",
         "editor.formatOnSave": true,
         "editor.quickSuggestions": {
           "other": true,
