@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an improvement or new feature for Blood Toolkit
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: What are you trying to do in Blood that could be smoother?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the feature, command, hint, or UX you have in mind.
+    validations:
+      required: true

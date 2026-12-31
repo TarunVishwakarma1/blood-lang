@@ -1,44 +1,182 @@
-# Blood Toolkit for VS Code (`blood-toolkit`)
+<div align="center">
 
-Full-featured VS Code extension for the [Blood](https://blood-lang.org) programming language (`v0.4.0`), combining `blood lsp --stdio` with live compiler queries (`blood check`, `blood lint`, `blood map`, `blood show`, `blood test`, `blood build`, `blood guide`, `blood pkg`).
+<img src="icons/blood.png" alt="Blood Toolkit Logo" width="96" height="96" />
+
+# Blood Toolkit
+
+**Rich language support for the [Blood](https://blood-lang.org) programming language in Visual Studio Code.**
+
+LSP integration, Prettier-style auto-formatting, live diagnostics, Blood-aware Quick Fixes, inlay hints, Test Explorer, scope-aware rename/references, and an in-editor `blood guide` viewer.
+
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/TarunVishwakarma.blood-toolkit?label=VS%20Code%20Marketplace&color=e11d38)](https://marketplace.visualstudio.com/items?itemName=TarunVishwakarma.blood-toolkit)
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/TarunVishwakarma.blood-toolkit?color=b91c2c)](https://marketplace.visualstudio.com/items?itemName=TarunVishwakarma.blood-toolkit)
+[![CI](https://github.com/TarunVishwakarma1/blood-lang/actions/workflows/ci.yml/badge.svg)](https://github.com/TarunVishwakarma1/blood-lang/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[Features](#features) · [Quick Start](#quick-start) · [Commands](#commands) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Contributing](#contributing)
+
+</div>
+
+---
 
 ## Features
-- **Icons & sidebar** — `.blood` file icons (`icons/blood-dark.svg`, `icons/blood-light.svg`), extension icon (`icons/blood.png`), and **Blood → Outline & Hotspots** activity bar view (`blood map --outline --hotspots --smells`).
-- **Native LSP client** — wired to `blood lsp --stdio` with live error/warning counts in the status bar and `blood.lsp.trace`.
-- **Prettier-style auto-formatter** — `formatOnSave`, **Format Selection**, and `printWidth` wrapping for long parameter lists, struct literals, and chained method calls (raw strings & comments preserved).
-- **Live & full-span diagnostics** — runs `blood check --json --all-errors` and `blood lint --json` (mirroring dirty `.blood` buffers into a temp copy for live feedback while typing, toggleable via `blood.diagnostics.live`).
-- **Verified Blood 0.0.28 Quick Fixes**:
-  - `unhandled_failure`: add `?`, wrap in `try { expr? } catch { E { .. } => {} }`, append `?? ()`, or add error to `fails { ... }`.
-  - `service_wiring`: add service to `needs { ... }` or wrap in `provide { S } { ... }`.
-  - `extra_struct_field`: remove unknown field.
-  - `unused_needs`: remove unused entry from `needs { ... }`.
-  - One-click **Open Blood Guide: `<topic>`** directly from errors.
-- **Built-in `blood guide` viewer** — `Blood: Open Guide` renders offline compiler guides in a side-pane webview.
-- **Effect & Failure Origin Trace** — `Blood: Trace Effects & Failures` lists exact lines/calls inside the enclosing function introducing `needs` or `fails`.
-- **Smart completions & persistent `std` cache** — instant live workspace scanning merged with `blood map`, all 53 expanded `std` services (382 service ops including `std.sys.Stdio.write_out`), lazy `enum`/`struct` expansion, scoped `namespace` + `priv` filtering, `"$var"` string interpolation, and persistent cache in `globalStorageUri`.
-- **Inlay Hints** — inferred `let` types (with `Copy` / affine ownership tooltips), call-site parameter names, and inline `[needs … · fails …]` badges.
-- **Semantic Tokens** — namespaces, types, structs, enums, services/traits, `std` (`defaultLibrary`), and `mut` bindings.
-- **Scope- & namespace-aware References & Rename** — separates local bindings from `namespace.fn` symbols across files.
-- **Native Test Explorer & CodeLens** — Testing sidebar (`blood test --list --json` / `blood test --json`) + `▶ Run Test`, `▶ Run`, and caller counts.
-- **Debugging & `package.blood` support** — `Blood: Build & Debug Binary` (`blood build --dev --symbols` + CodeLLDB/cppdbg) and `blood pkg add/update/info`.
 
-## Development
+### Editing, Navigation & Completions
+- **Native Blood LSP** — Connects to `blood lsp --stdio` for hover docs, go-to-definition, document/workspace symbols, and folding ranges, with live error/warning counts in the status bar.
+- **Full stdlib & service completions** — Indexes your workspace live (including unsaved editors) plus all `std.*` symbols, **53 standard services** (382 ops including `std.sys.Stdio.write_out`, `std.sys.Fs.read_text`, `std.sys.Clock.now`), and lazily expands `enum` variants and `struct` fields on demand via `blood show`.
+- **Method & type-aware suggestions** — Dot completions for `str`, `Vec`, `Map`, `Set`, `Bytes`, `Option`, `Result`, numbers, and your own `Type.method` functions, with qualified cross-namespace insertion (`hey` → `hey.hellow()`), `priv` visibility filtering, and `"$var"` string interpolation completions.
+- **Signature help & non-duplicating hover** — Parameter info, return types, `needs`, `fails`, and caller counts without repeating `blood lsp`'s native hover.
+- **Semantic highlighting & `.blood` icons** — Distinct coloring for namespaces, structs, enums, services/traits, `std` symbols, and `mut` bindings, plus Blood droplet icons alongside any file icon theme.
+
+### Auto-Formatting
+- **Prettier-style formatter** with `formatOnSave` enabled by default for `[blood]` and **Format Selection** support.
+- Normalizes spacing around `needs { ... } fails { ... }`, operators (`->`, `=>`, `??`, `..`), generics, unary vs binary `-`, comments, and raw strings (`r#"..."#`).
+- Wraps long parameter lists, struct literals, and chained method calls past `blood.format.printWidth`.
+
+### Diagnostics & Blood-Aware Quick Fixes
+- **Live & full-span diagnostics** — Runs `blood check --json --all-errors` and `blood lint --json`, highlighting full tokens/expressions. Mirrors unsaved `.blood` buffers into a temporary copy so you get feedback while typing (toggleable via `blood.diagnostics.live`).
+- **One-click Quick Fixes** tailored to Blood `0.0.28`:
+  - `unhandled_failure`: add `?`, wrap in `try { expr? } catch { E { .. } => {} }`, append `?? ()`, or add the error to `fails { ... }`.
+  - `service_wiring`: add the missing service to `needs { ... }`, or wrap the call in `provide { Service } { ... }`.
+  - `extra_struct_field`: remove the unknown field from a struct literal.
+  - `unused_needs`: remove the unused service from `needs { ... }`.
+  - Lint findings: run `blood lint --fix`.
+  - Jump straight to the relevant doc with **Open Blood Guide: `<topic>`**.
+
+### Blood-Specific Superpowers
+- **Inlay Hints** — Shows inferred `let` types (with **Copy** vs **affine** ownership tooltips), call-site parameter names, and inline effect badges like `[needs Stdio · fails IoError]`.
+  ```blood
+  let msg = greeting.greet()            // : str
+  std.sys.Stdio.write_out(msg)?         // [needs Stdio · fails IoError]
+  ```
+- **Built-in `blood guide` viewer** — Run **Blood: Open Guide** (or click a Quick Fix link) to browse offline compiler docs (`effects`, `ownership`, `std`, `traps`, etc.) in a side pane.
+- **Effect & Failure Origin Trace & Call-Graph** — Run **Blood: Trace Effects & Failures** for a line-by-line summary or **Blood: Open Effect & Failure Call-Graph** for a visual flow view of `needs` services and `fails` errors.
+- **Outline & Hotspots sidebar** — Dedicated **Blood** activity bar view powered by `blood map --outline --hotspots --smells`, showing cyclomatic complexity (`cc`), callers/callees, and code smells with click-to-jump.
+- **Profiling, Benchmarks & Toolchain Updates** — Run `blood profile`, `blood bench` (with inline `⏱` timing decorations), and on-demand `blood update --check` with one-click upgrade guide links.
+- **Getting Started Walkthrough** — Interactive 5-step onboarding checklist right inside VS Code after install.
+
+### Testing, Refactoring & Debugging
+- **Native Test Explorer** — Run all tests, a single file, or an individual `test "..."` block from the VS Code Testing sidebar with inline pass/fail/skip status and failure output (`blood test --list --json` / `blood test --json`).
+- **Inline CodeLens** — `▶ Run Test` above every `test "..."` block, `▶ Run` above `main()`, and caller counts above functions.
+- **Scope- & namespace-aware Rename & References** — Press **F2** to rename or **Shift+F12** to find references; safely separates local bindings (`let`, `for`, params) from `namespace.fn` symbols across files while ignoring comments and strings.
+- **Debugging** — **Blood: Build & Debug Binary** compiles with `blood build --dev --symbols` and launches [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb) or `cppdbg` (or copies the `lldb` command if neither is installed).
+- **`package.blood` & `workspace.blood` support** — Distinct manifest icons, catalog completions (`blood pkg search`), Dependi-style dependency CodeLens/hover (`blood pkg info`), and `blood pkg add` / `update` / `info` commands.
+
+### Fast Startup
+- Caches the indexed `std.*` symbols (including expanded services) in VS Code's global storage, keyed by `blood -V`. Automatically refreshes when you upgrade Blood.
+
+---
+
+## Quick Start
+
+### Requirements
+- **Visual Studio Code** `1.95.0` or later (also works in VSCodium, Cursor, Windsurf, and Antigravity).
+- **[Blood CLI](https://blood-lang.org)** installed (`PATH` or `~/.blood/bin/blood`).
+- *(Optional)* [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb) for native breakpoint debugging.
+
+### Installation
+- **VS Code Marketplace**: Search for **`Blood Toolkit`** (`TarunVishwakarma.blood-toolkit`) in Extensions (`Cmd+Shift+X` / `Ctrl+Shift+X`), or run:
+  ```bash
+  code --install-extension TarunVishwakarma.blood-toolkit
+  ```
+- **From a `.vsix` file**: Download the latest `.vsix` from [GitHub Releases](https://github.com/TarunVishwakarma1/blood-lang/releases), then run **Extensions → `…` → Install from VSIX…**.
+- **Open VSX**: Coming soon once the `TarunVishwakarma` namespace verification finishes.
+
+### First Steps
+1. Open a folder containing `package.blood` or `workspace.blood` (and any `.blood` file).
+2. Check the bottom-left status bar for **`$(check) Blood`** — confirming `blood lsp --stdio` is active.
+3. Open **Output → Blood** if you want to inspect LSP startup logs, stdlib cache timing, or CLI output.
+4. Try typing `std.sys.Stdio.`, pressing `Cmd+S` to auto-format, or clicking **`▶ Run Test`** above a `test` block.
+
+---
+
+## Commands
+
+Open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`) and type **`Blood:`**:
+
+| Command | Description |
+| --- | --- |
+| `Blood: Check Package` | Run `blood check` on the current package |
+| `Blood: Run Tests` | Run `blood test` across the package |
+| `Blood: Run Single Test` | Run a specific test (`--exact -k`) |
+| `Blood: Run Entry` | Build and run the package entry point (`blood run`) |
+| `Blood: Build & Debug Binary` | Build with `blood build --dev --symbols` and launch debugger |
+| `Blood: Lint Package` | Run `blood lint` |
+| `Blood: Lint and Fix Package` | Run `blood lint --fix` and refresh diagnostics |
+| `Blood: Open Guide` | Open an offline `blood guide` topic in a side pane |
+| `Blood: Trace Effects & Failures` | List calls in the current function introducing `needs` or `fails` |
+| `Blood: Open Effect & Failure Call-Graph` | Open a visual call-graph showing `needs` / `fails` propagation |
+| `Blood: Profile Package` | Run `blood profile --json` |
+| `Blood: Run Benchmarks` | Run `blood bench --json` and show inline `⏱` timing decorations |
+| `Blood: Clear Benchmark Decorations` | Remove inline benchmark timing decorations |
+| `Blood: Check for Toolchain Updates` | Check `blood update --check` and link to the upgrade guide |
+| `Blood: Refresh Workspace Index` | Re-scan workspace symbols and refresh diagnostics |
+| `Blood: Refresh Hotspots` | Reload the **Outline & Hotspots** sidebar view |
+| `Blood: Restart Language Server` | Restart `blood lsp --stdio` |
+| `Blood: Add Dependency` | Run `blood pkg add <pkg>` |
+| `Blood: Update Dependencies` | Run `blood pkg update` |
+| `Blood: Package Info` | Run `blood pkg info [pkg]` |
+
+---
+
+## Configuration
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `blood.executablePath` | `""` | Path to the `blood` CLI binary. Empty auto-detects `PATH`, then `~/.blood/bin/blood`. |
+| `blood.lsp.enabled` | `true` | Enable the built-in `blood lsp --stdio` language server. |
+| `blood.lsp.trace` | `"off"` | Trace LSP traffic (`"off"`, `"messages"`, or `"verbose"`). |
+| `blood.format.enabled` | `true` | Enable the built-in Blood document formatter. |
+| `blood.format.tabSize` | `4` | Spaces per indentation level when formatting. |
+| `blood.format.printWidth` | `100` | Target line width for wrapping long parameter lists, struct literals, and chains. |
+| `blood.diagnostics.enabled` | `true` | Run `blood check --json --all-errors` and `blood lint --json` for inline diagnostics. |
+| `blood.diagnostics.live` | `true` | Mirror unsaved `.blood` buffers into a temp copy for diagnostics while typing. |
+| `blood.codelens.enabled` | `true` | Show `Run Test`, `Run`, and caller-count CodeLenses. |
+| `blood.inlayHints.enabled` | `true` | Master toggle for Blood inlay hints. |
+| `blood.inlayHints.types` | `true` | Show inferred types on `let` bindings with ownership tooltips. |
+| `blood.inlayHints.parameters` | `true` | Show parameter name hints at call sites. |
+| `blood.inlayHints.effects` | `true` | Show inline `[needs … · fails …]` badges on effectful or fallible calls. |
+| `blood.update.checkOnStartup` | `false` | Check for Blood CLI updates on startup via `blood update --check`. |
+
+Default `[blood]` editor settings configured automatically: `tabSize: 4`, `insertSpaces: true`, `defaultFormatter: "TarunVishwakarma.blood-toolkit"`, `formatOnSave: true`.
+
+---
+
+## Troubleshooting
+
+- **`blood` CLI not found**: Install Blood so it's in `PATH` or `~/.blood/bin/blood`, or set `"blood.executablePath"` explicitly (e.g. `"/Users/you/.blood/bin/blood"`).
+- **No diagnostics or stale results**: Open **Output → Blood** to inspect logs, run **Blood: Refresh Workspace Index**, or make sure your workspace contains `package.blood` / `workspace.blood`.
+- **Formatter isn't running on save**: Confirm `[blood].editor.defaultFormatter` is set to `"TarunVishwakarma.blood-toolkit"` and `"blood.format.enabled"` is `true`.
+- **Live diagnostics feel slow on huge repos**: Set `"blood.diagnostics.live": false` so `blood check` / `blood lint` run only on save.
+- **Debugging prompts for an extension**: Install [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb) (or C/C++ tools), or click **Copy lldb command** to debug directly in your terminal.
+- **Found a bug?** Open an issue on [GitHub Issues](https://github.com/TarunVishwakarma1/blood-lang/issues) with the relevant lines from **Output → Blood**.
+
+---
+
+## Contributing
+
+Contributions, bug reports, and feature ideas are welcome!
+
 ```bash
+git clone https://github.com/TarunVishwakarma1/blood-lang.git
+cd blood-lang
 npm install
 npm run verify      # validate JSON + type-check + bundle + unit tests
-npm run validate    # validate manifests and required package.json fields
-npm test            # run pure unit tests
-npm run vsix        # package .vsix with vsce
+npm run watch       # rebuild on save
 ```
 
-## CI/CD & Releases
-- **CI** (`.github/workflows/ci.yml`): runs on pushes/PRs to `main` across Ubuntu & macOS (`validate`, `check-types`, `test`, `package`) and uploads a preview `.vsix` artifact.
-- **Release** (`.github/workflows/release.yml`): runs on `v*` tags (and manual `workflow_dispatch` with a `dry_run` toggle). Verifies the tag matches `package.json`, creates a GitHub Release with the `.vsix` attached, and automatically publishes to whichever stores have secrets configured:
-  - `VSCE_PAT` — Azure DevOps PAT with **Marketplace → Manage** scope
-  - `OVSX_PAT` — Open VSX access token (after `TarunVishwakarma` namespace approval)
+Press **F5** in VS Code to launch an Extension Development Host with your changes.
 
-To ship a new release:
+### CI/CD & Releases
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `validate`, `check-types`, `test`, and `package` on Ubuntu and macOS for every push/PR to `main`, uploading a preview `.vsix` artifact.
+- **Release** ([`.github/workflows/release.yml`](.github/workflows/release.yml)) runs on `v*` tags (or manual `workflow_dispatch` with `dry_run`), validates the tag matches `package.json`, creates a GitHub Release with the `.vsix`, and publishes to whichever stores have secrets configured (`VSCE_PAT` / `OVSX_PAT`).
+
 ```bash
-npm version patch   # bumps package.json + creates vX.Y.Z commit & tag
-git push --follow-tags
+npm version patch && git push --follow-tags
 ```
+
+---
+
+## License
+
+[MIT](LICENSE) © Tarun Vishwakarma

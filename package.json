@@ -6,6 +6,22 @@
   "publisher": "TarunVishwakarma",
   "license": "MIT",
   "icon": "icons/blood.png",
+  "galleryBanner": {
+    "color": "#18181e",
+    "theme": "dark"
+  },
+  "keywords": [
+    "blood",
+    "blood-lang",
+    "lsp",
+    "formatter",
+    "linter",
+    "effects",
+    "systems",
+    "testing",
+    "inlay-hints",
+    "debugger"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/TarunVishwakarma1/blood-lang.git"
@@ -46,11 +62,31 @@
           "light": "./icons/blood-light.svg",
           "dark": "./icons/blood-dark.svg"
         }
+      },
+      {
+        "id": "blood-manifest",
+        "aliases": [
+          "Blood Manifest"
+        ],
+        "filenames": [
+          "package.blood",
+          "workspace.blood"
+        ],
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/blood-manifest-light.svg",
+          "dark": "./icons/blood-manifest-dark.svg"
+        }
       }
     ],
     "grammars": [
       {
         "language": "blood",
+        "scopeName": "source.blood",
+        "path": "./syntaxes/blood.tmLanguage.json"
+      },
+      {
+        "language": "blood-manifest",
         "scopeName": "source.blood",
         "path": "./syntaxes/blood.tmLanguage.json"
       }
@@ -81,6 +117,46 @@
         }
       ]
     },
+    "walkthroughs": [
+      {
+        "id": "blood-get-started",
+        "title": "Get Started with Blood",
+        "description": "Set up the Blood CLI, explore effects & inlay hints, format code, and run tests right in VS Code.",
+        "steps": [
+          {
+            "id": "check-cli",
+            "title": "Check your Blood toolchain",
+            "description": "Make sure `blood` is installed (`PATH` or `~/.blood/bin/blood`) or set `blood.executablePath`.\n[Check for Blood Updates](command:blood.checkUpdate)",
+            "media": { "image": "icons/blood.png", "altText": "Blood Toolkit logo" }
+          },
+          {
+            "id": "open-package",
+            "title": "Open a Blood package",
+            "description": "Open any folder containing `package.blood` or `workspace.blood` to activate LSP, live diagnostics, and stdlib completions.",
+            "media": { "image": "icons/blood.png", "altText": "Blood Toolkit logo" },
+            "completionEvents": ["onLanguage:blood"]
+          },
+          {
+            "id": "explore-effects",
+            "title": "Inspect effects & failures visually",
+            "description": "See inline `[needs … · fails …]` badges on calls, or open the interactive call graph for any function.\n[Open Effect Call-Graph](command:blood.effectGraph)",
+            "media": { "image": "icons/blood.png", "altText": "Blood Toolkit logo" }
+          },
+          {
+            "id": "open-guide",
+            "title": "Read offline Blood guides",
+            "description": "Browse `effects`, `ownership`, `std`, and `traps` right inside VS Code without leaving your editor.\n[Open Blood Guide](command:blood.openGuide)",
+            "media": { "image": "icons/blood.png", "altText": "Blood Toolkit logo" }
+          },
+          {
+            "id": "run-tests",
+            "title": "Run tests & inspect hotspots",
+            "description": "Run tests from the Testing sidebar or click `▶ Run Test` above any `test \"...\"` block.\n[Run Blood Tests](command:blood.test)",
+            "media": { "image": "icons/blood.png", "altText": "Blood Toolkit logo" }
+          }
+        ]
+      }
+    ],
     "commands": [
       { "command": "blood.restartServer", "title": "Blood: Restart Language Server" },
       { "command": "blood.check", "title": "Blood: Check Package" },
@@ -94,6 +170,11 @@
       { "command": "blood.refreshHotspots", "title": "Blood: Refresh Hotspots", "icon": "$(refresh)" },
       { "command": "blood.openGuide", "title": "Blood: Open Guide" },
       { "command": "blood.traceEffects", "title": "Blood: Trace Effects & Failures" },
+      { "command": "blood.effectGraph", "title": "Blood: Open Effect & Failure Call-Graph" },
+      { "command": "blood.profile", "title": "Blood: Profile Package" },
+      { "command": "blood.bench", "title": "Blood: Run Benchmarks" },
+      { "command": "blood.clearPerfDecorations", "title": "Blood: Clear Benchmark Decorations" },
+      { "command": "blood.checkUpdate", "title": "Blood: Check for Toolchain Updates" },
       { "command": "blood.pkgAdd", "title": "Blood: Add Dependency (blood pkg add)" },
       { "command": "blood.pkgUpdate", "title": "Blood: Update Dependencies (blood pkg update)" },
       { "command": "blood.pkgInfo", "title": "Blood: Package Info (blood pkg info)" }
@@ -168,6 +249,11 @@
           "type": "boolean",
           "default": true,
           "description": "Show inline `needs` / `fails` badges on effectful or fallible calls."
+        },
+        "blood.update.checkOnStartup": {
+          "type": "boolean",
+          "default": false,
+          "description": "Check for Blood CLI updates on startup via `blood update --check` (off by default; checks on demand)."
         }
       }
     },
@@ -193,6 +279,7 @@
     "check-types": "tsc --noEmit",
     "validate": "node scripts/validate-json.mjs",
     "test": "node scripts/run-tests.mjs",
+    "test:integration": "node scripts/integration-test.mjs",
     "verify": "npm run validate && npm run check-types && npm run compile && npm test"
   },
   "dependencies": {
