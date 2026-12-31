@@ -5,6 +5,7 @@ import { registerBloodCommands } from './commands/index.js';
 import { registerBloodCompletions } from './completions/index.js';
 import { registerBloodDebug } from './debug/index.js';
 import { BloodDiagnosticsManager } from './diagnostics/index.js';
+import { registerBloodEffectGraph } from './effects/callGraph.js';
 import { registerBloodEffectTrace } from './effects/index.js';
 import { registerBloodFormatter } from './formatter/index.js';
 import { registerBloodGuide } from './guide/index.js';
@@ -13,17 +14,19 @@ import { BloodWorkspaceIndex } from './index/workspaceIndex.js';
 import { registerBloodInlayHints } from './inlayHints/index.js';
 import { BloodLspManager } from './lsp/client.js';
 import { registerBloodPackageSupport } from './packageSupport/index.js';
+import { registerBloodProfiling } from './profiling/index.js';
 import { registerBloodReferences } from './references/index.js';
 import { registerBloodRename } from './rename/index.js';
 import { registerBloodSemanticTokens } from './semanticTokens/index.js';
 import { registerBloodSignatureHelp } from './signatureHelp/index.js';
 import { BloodTestController } from './testing/index.js';
+import { registerBloodToolchain } from './toolchain/index.js';
 import { BloodHotspotsProvider } from './views/hotspotsView.js';
 
 let lspManager: BloodLspManager | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const outputChannel = vscode.window.createOutputChannel('Blood');
+  const outputChannel = vscode.window.createOutputChannel('Blood', { log: true });
   const index = new BloodWorkspaceIndex(outputChannel, context.globalStorageUri.fsPath);
   const diagnostics = new BloodDiagnosticsManager(outputChannel);
   const testController = new BloodTestController(outputChannel);
@@ -67,6 +70,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerBloodRename(),
     ...registerBloodGuide(),
     ...registerBloodEffectTrace(index, outputChannel),
+    ...registerBloodEffectGraph(index),
+    ...registerBloodProfiling(outputChannel),
+    ...registerBloodToolchain(outputChannel),
     ...registerBloodDebug(outputChannel),
     ...registerBloodPackageSupport(outputChannel),
     ...registerBloodCommands(lspManager, index, diagnostics, outputChannel),

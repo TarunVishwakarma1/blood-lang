@@ -2,6 +2,16 @@
 
 All notable changes to the **Blood Toolkit** VS Code extension (`TarunVishwakarma.blood-toolkit`) are documented here.
 
+## [Unreleased]
+### Added
+- **Marketplace branding & Getting Started Walkthrough** (`galleryBanner`, `keywords`, interactive 5-step walkthrough).
+- **Distinct manifest icons** for `package.blood` and `workspace.blood` (`blood-manifest` language ID).
+- **Dependi-style `package.blood` hints** — dependency CodeLens/hover (`blood pkg info --json`), offline catalog completions (`blood pkg search --json`), and one-click `↑ Update`.
+- **Interactive Effect & Failure Call-Graph Webview** (`Blood: Open Effect & Failure Call-Graph`).
+- **Profiling & Benchmarking commands** (`Blood: Profile Package`, `Blood: Run Benchmarks` with inline timing decorations).
+- **Toolchain Update Assistant** (`Blood: Check for Toolchain Updates` via `blood update --check`).
+- **Repo polish** — GitHub issue templates, `CONTRIBUTING.md`, `.github/dependabot.yml`, and self-contained integration test script (`npm run test:integration`).
+
 ## [0.4.0] - 2026-12-30
 ### Added
 - **Scope- & namespace-aware Rename and Find All References** separating local bindings from `namespace.fn` symbols across files.

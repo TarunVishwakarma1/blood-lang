@@ -11,12 +11,12 @@ import type { DiagnosticSummary } from '../diagnostics/index.js';
 
 export class BloodLspManager implements vscode.Disposable {
   private client: LanguageClient | undefined;
-  private readonly outputChannel: vscode.OutputChannel;
+  private readonly outputChannel: vscode.LogOutputChannel;
   private readonly statusBar: vscode.StatusBarItem;
   private running = false;
   private lastSummary: DiagnosticSummary = { errors: 0, warnings: 0 };
 
-  constructor(outputChannel: vscode.OutputChannel) {
+  constructor(outputChannel: vscode.LogOutputChannel) {
     this.outputChannel = outputChannel;
     this.statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
     this.statusBar.name = 'Blood Language Server';
