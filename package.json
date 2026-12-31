@@ -283,7 +283,7 @@
     "verify": "npm run validate && npm run check-types && npm run compile && npm test"
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
