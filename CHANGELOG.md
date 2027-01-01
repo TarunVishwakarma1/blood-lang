@@ -2,6 +2,20 @@
 
 All notable changes to the **Blood Toolkit** VS Code extension (`TarunVishwakarma.blood-toolkit`) are documented here.
 
+## [0.8.0] - 2027-01-01
+### Added
+- **Native Blood Notebooks (`.bbook`)** — execute Blood cells inline (text, SVG, HTML outputs), mix Markdown cells, and export to `.blood` or Markdown (`Blood: New Notebook (.bbook)`, `Blood: Export Notebook to .blood`, `Blood: Export Notebook to Markdown`).
+- **Native zero-latency Blood snippets** (`snippets/blood.json`) — 19 everyday templates (`main`, `fne`, `service`, `layer`, `provide`, `try`, `match`, `loop`, `letelse`, `failio`, …).
+- **`untyped_literal` Quick Fix** — one-click `: u64` / `: i64` / `: f64` / `: f32` type annotation on ambiguous numeric literals.
+- **At-a-Glance feature matrix** in `README.md`.
+- **Simulation Seed-Sweep & Trace** — `Blood: Run Tests with Simulation Seeds` (`blood test --seeds N`) and `Blood: Trace Test` (`blood test --trace`).
+- **Ownership badges in Hover** — surfaces `mut`, `move`, and `linear` parameter ownership info alongside `needs`, `fails`, and caller counts.
+
+### Performance & CI
+- Skipped redundant edit handlers on metadata-only events (`contentChanges.length === 0`) and deferred Test Explorer / Hotspots discovery until a `.blood` file is actually opened.
+- Split `verify-macos` in `.github/workflows/ci.yml` so slow macOS runner queues never block `package-preview` artifacts (`timeout-minutes: 10` on Ubuntu/Windows, `15` on macOS).
+- Updated Marketplace description & keywords to highlight notebooks, fuzz/simulation, ownership hints, MCP server, and AI tools.
+
 ## [0.7.0] - 2027-01-01
 ### Added
 - **Zero-dependency Blood MCP Server** (`dist/mcp-server.js`) exposing `blood_check`, `blood_lint`, `blood_test`, `blood_guide`, `blood_map`, `blood_show`, and `blood_pkg_search` over stdio JSON-RPC 2.0 (auto-registered via `mcpServerDefinitionProviders` + **Blood: Copy MCP Server Config**).

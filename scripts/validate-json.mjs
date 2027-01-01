@@ -6,6 +6,7 @@ const files = [
   'language-configuration.json',
   'syntaxes/blood.tmLanguage.json',
   'syntaxes/blood-manifest.tmLanguage.json',
+  'snippets/blood.json',
   '.vscode/launch.json',
   '.vscode/tasks.json',
 ];

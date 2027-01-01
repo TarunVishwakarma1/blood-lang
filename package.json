@@ -1,8 +1,8 @@
 {
   "name": "blood-toolkit",
   "displayName": "Blood Toolkit",
-  "description": "Full language support for Blood: LSP, auto-formatter, live diagnostics, quick fixes, inlay hints, semantic tokens, Test Explorer, scope-aware references/rename, guide viewer, effect trace, hotspots view, debugging, completions, and file icons.",
-  "version": "0.7.0",
+  "description": "The all-in-one Blood extension: LSP, Prettier-style formatter, live diagnostics, unreachable analysis, Error Lens, ownership hints, Test Explorer + fuzz/sim, .bbook notebooks, MCP server, Copilot tools, Call-Graph, and Package Catalog.",
+  "version": "0.8.0",
   "publisher": "TarunVishwakarma",
   "license": "MIT",
   "icon": "icons/blood.png",
@@ -17,7 +17,12 @@
     "formatter",
     "linter",
     "effects",
-    "systems",
+    "ownership",
+    "notebooks",
+    "bbook",
+    "mcp",
+    "ai",
+    "fuzz",
     "testing",
     "inlay-hints",
     "debugger"
@@ -42,11 +47,24 @@
   ],
   "activationEvents": [
     "onLanguage:blood",
+    "onLanguage:blood-manifest",
+    "onNotebook:blood-notebook",
     "workspaceContains:package.blood",
     "workspaceContains:workspace.blood"
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "notebooks": [
+      {
+        "type": "blood-notebook",
+        "displayName": "Blood Notebook",
+        "selector": [
+          {
+            "filenamePattern": "*.bbook"
+          }
+        ]
+      }
+    ],
     "languages": [
       {
         "id": "blood",
@@ -89,6 +107,12 @@
         "language": "blood-manifest",
         "scopeName": "source.blood-manifest",
         "path": "./syntaxes/blood-manifest.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "blood",
+        "path": "./snippets/blood.json"
       }
     ],
     "viewsContainers": {
@@ -206,6 +230,26 @@
       {
         "command": "blood.replayTest",
         "title": "Blood: Replay Failing Test Token"
+      },
+      {
+        "command": "blood.testSeeds",
+        "title": "Blood: Run Tests with Simulation Seeds"
+      },
+      {
+        "command": "blood.traceTest",
+        "title": "Blood: Trace Test"
+      },
+      {
+        "command": "blood.newNotebook",
+        "title": "Blood: New Notebook (.bbook)"
+      },
+      {
+        "command": "blood.exportNotebookBlood",
+        "title": "Blood: Export Notebook to .blood"
+      },
+      {
+        "command": "blood.exportNotebookMarkdown",
+        "title": "Blood: Export Notebook to Markdown"
       },
       {
         "command": "blood.debug",

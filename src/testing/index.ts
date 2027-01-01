@@ -103,6 +103,48 @@ export class BloodTestController implements vscode.Disposable {
     if (res.stderr.trim()) this.outputChannel.appendLine(res.stderr.trimEnd());
   }
 
+  public async runWithSeeds(): Promise<void> {
+    const binary = resolveBloodBinary();
+    const root = this.getRoot();
+    if (!binary || !root) {
+      void vscode.window.showErrorMessage('Open a Blood package first.');
+      return;
+    }
+    const countStr = await vscode.window.showInputBox({
+      prompt: 'Number of deterministic simulation seeds to run (`blood test --seeds N`)',
+      value: '50',
+      validateInput: (v) => (/^\d+$/.test(v.trim()) && Number(v) > 0 ? undefined : 'Enter a positive integer'),
+    });
+    if (!countStr) return;
+
+    this.outputChannel.show(true);
+    this.outputChannel.appendLine(`\n$ blood test --seeds ${countStr.trim()}`);
+    const res = await runBlood(binary, ['test', '--seeds', countStr.trim()], root);
+    if (res.stdout.trim()) this.outputChannel.appendLine(res.stdout.trimEnd());
+    if (res.stderr.trim()) this.outputChannel.appendLine(res.stderr.trimEnd());
+  }
+
+  public async traceTest(): Promise<void> {
+    const binary = resolveBloodBinary();
+    const root = this.getRoot();
+    if (!binary || !root) {
+      void vscode.window.showErrorMessage('Open a Blood package first.');
+      return;
+    }
+    const target = await vscode.window.showInputBox({
+      prompt: 'Test name or replay token to trace (`blood test --trace`)',
+      value: this.lastReplayToken ?? '',
+      placeHolder: 'hello.greets',
+    });
+    if (!target?.trim()) return;
+
+    this.outputChannel.show(true);
+    this.outputChannel.appendLine(`\n$ blood test --trace ${target.trim()}`);
+    const res = await runBlood(binary, ['test', '--trace', target.trim()], root);
+    if (res.stdout.trim()) this.outputChannel.appendLine(res.stdout.trimEnd());
+    if (res.stderr.trim()) this.outputChannel.appendLine(res.stderr.trimEnd());
+  }
+
   private getRoot(): string | undefined {
     const active = vscode.window.activeTextEditor?.document.uri.fsPath;
     if (active) {

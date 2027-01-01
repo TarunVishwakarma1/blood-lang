@@ -17,6 +17,7 @@ import { registerBloodHover } from './hover/index.js';
 import { BloodWorkspaceIndex } from './index/workspaceIndex.js';
 import { registerBloodInlayHints } from './inlayHints/index.js';
 import { BloodLspManager } from './lsp/client.js';
+import { registerBloodNotebooks } from './notebook/index.js';
 import { registerBloodPackageCatalog } from './packageSupport/catalogView.js';
 import { registerBloodPackageSupport } from './packageSupport/index.js';
 import { registerBloodProfiling } from './profiling/index.js';
@@ -87,9 +88,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ...registerBloodPackageSupport(outputChannel),
     ...registerBloodPackageCatalog(outputChannel),
     ...registerBloodWizard(outputChannel),
+    ...registerBloodNotebooks(),
     ...registerBloodAiHelpers(index, context.extensionPath, outputChannel),
     ...registerBloodCopilotIntegrations(index, context.extensionPath),
     vscode.commands.registerCommand('blood.replayTest', (tok?: string) => testController.replayToken(tok)),
+    vscode.commands.registerCommand('blood.testSeeds', () => testController.runWithSeeds()),
+    vscode.commands.registerCommand('blood.traceTest', () => testController.traceTest()),
     ...registerBloodCommands(lspManager, index, diagnostics, outputChannel),
     vscode.workspace.onDidOpenTextDocument((doc) => {
       if (doc.languageId === 'blood') {
@@ -101,7 +105,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       }
     }),
     vscode.workspace.onDidChangeTextDocument((event) => {
-      if (event.document.languageId === 'blood') {
+      if (event.document.languageId === 'blood' && event.contentChanges.length > 0) {
         unreachable.updateDocument(event.document);
         if (scanTimer) clearTimeout(scanTimer);
         scanTimer = setTimeout(() => {
@@ -141,15 +145,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   );
 
   const activeDoc = vscode.window.activeTextEditor?.document;
-  outputChannel.appendLine('[blood] extension activated (v0.7.0)');
+  outputChannel.appendLine('[blood] extension activated (v0.8.0)');
 
-  // Fire heavy indexing/discovery in the background so activation finishes immediately
+  // Fire heavy indexing/discovery only in the background (and skip test/hotspot scan until a .blood file is open)
   void lspManager.start();
-  void index.refreshWorkspace(activeDoc?.uri.fsPath);
-  void testController.discoverAll(activeDoc?.uri.fsPath);
-  void hotspots.refresh(activeDoc?.uri.fsPath);
-
   if (activeDoc?.languageId === 'blood') {
+    void index.refreshWorkspace(activeDoc.uri.fsPath);
+    void testController.discoverAll(activeDoc.uri.fsPath);
+    void hotspots.refresh(activeDoc.uri.fsPath);
     diagnostics.scheduleRefresh(activeDoc.uri.fsPath, 50);
     unreachable.refreshDocument(activeDoc);
   }

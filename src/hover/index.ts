@@ -34,10 +34,14 @@ export function registerBloodHover(index: BloodWorkspaceIndex): vscode.Disposabl
           return new vscode.Hover(md, wordRange);
         }
 
-        // Compact effect/caller badge only (avoids duplicating blood lsp's signature popup)
+        // Compact effect/ownership/caller badge only (avoids duplicating blood lsp's signature popup)
         const badges: string[] = [];
         if (sym.needs) badges.push(`**needs** \`{ ${sym.needs} }\``);
         if (sym.fails) badges.push(`**fails** \`{ ${sym.fails} }\``);
+        const ownedParams = sym.params.filter((p) => /\b(?:mut|move|linear)\b/.test(p));
+        if (ownedParams.length > 0) {
+          badges.push(`**ownership** ${ownedParams.map((p) => `\`${p.trim()}\``).join(', ')}`);
+        }
         if (typeof sym.callers === 'number') {
           badges.push(`${sym.callers} caller${sym.callers === 1 ? '' : 's'}`);
         }

@@ -62,6 +62,29 @@ LSP integration, Prettier-style auto-formatting, live diagnostics, Blood-aware Q
 - **One-click Fix Prompts & Project Context** — **Copy AI Fix Prompt** right in the Quick Fix menu on any diagnostic, plus **Blood: Copy Project Summary for AI**.
 - **VS Code Copilot Native Support** — `languageModelTools` (`blood_check`, `blood_guide`, `blood_show`, `blood_test`) and **`@blood`** chat participant (`/check`, `/guide`, `/show`).
 
+### Interactive Blood Notebooks (`.bbook`)
+- Create and run Jupyter-style **`.bbook`** notebooks directly inside VS Code with inline text, SVG, and HTML outputs plus Markdown cells.
+- Export notebooks directly to `.blood` or Markdown via **Blood: Export Notebook to .blood** / **Export Notebook to Markdown**.
+
+### Zero-Latency Built-in Snippets
+- Type `main`, `fn`, `pubfn`, `fne`, `test`, `struct`, `enum`, `service`, `layer`, `provide`, `try`, `match`, `for`, `formut`, `loop`, `letelse`, `failio`, `println`, or `eprintln` for instant native Blood templates.
+
+### At a Glance
+| Capability | Included |
+| --- | --- |
+| Native `blood lsp --stdio` + live `check`/`lint` diagnostics | ✅ |
+| Prettier-style formatter (`formatOnSave`, range, wrapping) | ✅ |
+| Unreachable-code & always-failing call dimming | ✅ |
+| Exhaustive `match` & `struct` auto-fill + `untyped_literal` Quick Fixes | ✅ |
+| Inline Error Lens & ownership / effect inlay hints | ✅ |
+| Scope-aware Rename & References | ✅ |
+| Test Explorer + **Fuzz**, **Simulation Seeds**, **Trace**, **Replay** | ✅ |
+| Interactive **`.bbook` Notebooks** (text / SVG / HTML) | ✅ |
+| Recursive **Effect & Failure Call-Graph** with click-to-jump | ✅ |
+| **128-package Catalog Webview** & full `package.blood` support | ✅ |
+| **Built-in MCP Server**, **AI Rules Generator**, **Copilot tools**, **`@blood` chat** | ✅ |
+| **macOS, Linux & Windows** support + CI on all 3 OSes | ✅ |
+
 ### Testing, Refactoring & Debugging
 - **Native Test Explorer** — Run all tests, a single file, or an individual `test "..."` block from the VS Code Testing sidebar with inline pass/fail/skip status and failure output (`blood test --list --json` / `blood test --json`).
 - **Inline CodeLens** — `▶ Run Test` above every `test "..."` block, `▶ Run` above `main()`, and caller counts above functions.
@@ -113,6 +136,11 @@ Open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`) and type **`Blood:`**:
 | `Blood: Run Current File` | Run the active standalone `.blood` file directly |
 | `Blood: New Project / Library / Workspace` | Interactive wizard wrapping `blood new` |
 | `Blood: Replay Failing Test Token` | Replay a failing fuzz/test seed (`blood test --replay`) |
+| `Blood: Run Tests with Simulation Seeds` | Run deterministic simulation seed sweeps (`blood test --seeds N`) |
+| `Blood: Trace Test` | Trace a test or replay token (`blood test --trace`) |
+| `Blood: New Notebook (.bbook)` | Create a new interactive Blood notebook |
+| `Blood: Export Notebook to .blood` | Export the active `.bbook` notebook to a `.blood` file |
+| `Blood: Export Notebook to Markdown` | Export the active `.bbook` notebook to Markdown |
 | `Blood: Build & Debug Binary` | Build with `blood build --dev --symbols` and launch debugger |
 | `Blood: Lint Package` | Run `blood lint` |
 | `Blood: Lint and Fix Package` | Run `blood lint --fix` and refresh diagnostics |
@@ -189,12 +217,22 @@ npm run watch       # rebuild on save
 Press **F5** in VS Code to launch an Extension Development Host with your changes.
 
 ### CI/CD & Releases
-- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `validate`, `check-types`, `test`, and `package` on Ubuntu and macOS for every push/PR to `main`, uploading a preview `.vsix` artifact.
+- **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs `validate`, `check-types`, `test`, and `package` on Ubuntu, Windows, and macOS for every push/PR to `main`, uploading a preview `.vsix` artifact.
 - **Release** ([`.github/workflows/release.yml`](.github/workflows/release.yml)) runs on `v*` tags (or manual `workflow_dispatch` with `dry_run`), validates the tag matches `package.json`, creates a GitHub Release with the `.vsix`, and publishes to whichever stores have secrets configured (`VSCE_PAT` / `OVSX_PAT`).
 
 ```bash
 npm version patch && git push --follow-tags
 ```
+
+---
+
+## Support & Feedback
+
+If **Blood Toolkit** helps you write Blood faster:
+
+- ⭐ **Give it a star on GitHub**: [TarunVishwakarma1/blood-lang](https://github.com/TarunVishwakarma1/blood-lang)
+- 🐛 **Have an issue or feature idea?** Raise an issue on [GitHub Issues](https://github.com/TarunVishwakarma1/blood-lang/issues)
+- ❤️ **Rate & review it**: [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=TarunVishwakarma.blood-toolkit&ssr=false#review-details) · [Open VSX](https://open-vsx.org/extension/TarunVishwakarma/blood-toolkit/reviews)
 
 ---
 

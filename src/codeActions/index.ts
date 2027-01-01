@@ -350,6 +350,28 @@ export function registerBloodCodeActions(index: BloodWorkspaceIndex): vscode.Dis
             }
           }
 
+          if (code === 'untyped_literal') {
+            const lineText = document.lineAt(diag.range.start.line).text;
+            const letMatch = lineText.match(/(\blet\s+[a-zA-Z_][a-zA-Z0-9_]*)\s*=/);
+            if (letMatch && letMatch.index !== undefined) {
+              const insertAt = new vscode.Position(diag.range.start.line, letMatch.index + letMatch[1].length);
+              const isFloat = /=\s*-?\d+\.\d+/.test(lineText);
+              const suggestions = isFloat ? ['f64', 'f32'] : ['u64', 'i64', 'u32', 'i32'];
+              for (const ty of suggestions) {
+                const annotate = new vscode.CodeAction(
+                  `Annotate type \`: ${ty}\``,
+                  vscode.CodeActionKind.QuickFix,
+                );
+                annotate.diagnostics = [diag];
+                annotate.isPreferred = ty === suggestions[0];
+                const aEdit = new vscode.WorkspaceEdit();
+                aEdit.insert(document.uri, insertAt, `: ${ty}`);
+                annotate.edit = aEdit;
+                actions.push(annotate);
+              }
+            }
+          }
+
           if (code === 'unreachable_code') {
             const removeDead = new vscode.CodeAction(
               'Remove unreachable code',

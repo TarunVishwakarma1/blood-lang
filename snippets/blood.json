@@ -1,0 +1,174 @@
+{
+  "Main function (Stdio + IoError)": {
+    "prefix": "main",
+    "body": [
+      "pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {",
+      "    ${0:std.sys.Stdio.write_out(\"Hello, Blood!\\n\")?}",
+      "}"
+    ],
+    "description": "Entry point with Stdio and IoError"
+  },
+  "Function": {
+    "prefix": "fn",
+    "body": [
+      "fn ${1:name}(${2}) -> ${3:()} {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Private function definition"
+  },
+  "Public function": {
+    "prefix": "pubfn",
+    "body": [
+      "pub fn ${1:name}(${2}) -> ${3:()} {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Public function definition"
+  },
+  "Public function with effects": {
+    "prefix": "fne",
+    "body": [
+      "pub fn ${1:name}(${2}) -> ${3:()} needs { ${4:std.sys.Stdio} } fails { ${5:std.sys.IoError} } {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Public function with needs/fails clauses"
+  },
+  "Test block": {
+    "prefix": "test",
+    "body": [
+      "test \"${1:description}\" {",
+      "    assert ${0}",
+      "}"
+    ],
+    "description": "Blood test block"
+  },
+  "Struct": {
+    "prefix": "struct",
+    "body": [
+      "@derive(Eq, Show)",
+      "pub struct ${1:Name} {",
+      "    ${2:field}: ${3:str},",
+      "}"
+    ],
+    "description": "Public struct with derived Eq and Show"
+  },
+  "Enum": {
+    "prefix": "enum",
+    "body": [
+      "@derive(Copy, Eq, Show)",
+      "pub enum ${1:Name} {",
+      "    ${2:Variant},",
+      "}"
+    ],
+    "description": "Public enum with derived Copy, Eq, and Show"
+  },
+  "Service definition": {
+    "prefix": "service",
+    "body": [
+      "pub service ${1:Name} {",
+      "    fn ${2:op}(${3}) -> ${4:()};",
+      "}"
+    ],
+    "description": "Blood service (effect interface)"
+  },
+  "Layer implementation": {
+    "prefix": "layer",
+    "body": [
+      "pub layer ${1:Impl}: ${2:Service} {",
+      "    fn ${3:op}(${4}) -> ${5:()} {",
+      "        ${0}",
+      "    }",
+      "}"
+    ],
+    "description": "Layer implementing a service"
+  },
+  "Provide block": {
+    "prefix": "provide",
+    "body": [
+      "provide { ${1:std.sys.Host} } {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "Provide a service layer in a block"
+  },
+  "Try / catch block": {
+    "prefix": "try",
+    "body": [
+      "try {",
+      "    ${1:expr}?",
+      "} catch {",
+      "    ${2:std.sys.IoError { .. \\}} => ${0},",
+      "}"
+    ],
+    "description": "Handle errors raised by ? or fail"
+  },
+  "Exhaustive match": {
+    "prefix": "match",
+    "body": [
+      "match ${1:value} {",
+      "    ${2:.Some(v)} => ${3:v},",
+      "    ${4:.None} => ${0},",
+      "}"
+    ],
+    "description": "Match expression with leading-dot variants"
+  },
+  "For loop (borrow)": {
+    "prefix": "for",
+    "body": [
+      "for ${1:item} in ${2:items} {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "For loop borrowing each element"
+  },
+  "For loop (mut)": {
+    "prefix": "formut",
+    "body": [
+      "for ${1:item} in mut ${2:items} {",
+      "    ${0}",
+      "}"
+    ],
+    "description": "For loop mutating each element in place"
+  },
+  "Stateful loop": {
+    "prefix": "loop",
+    "body": [
+      "loop (${1:i}: u64 = 0, ${2:acc}: u64 = 0) {",
+      "    if ${1:i} >= ${3:n} { break ${2:acc} }",
+      "    continue(${1:i} + 1, ${2:acc} + ${1:i})",
+      "}"
+    ],
+    "description": "Blood stateful loop expression"
+  },
+  "Let-else binding": {
+    "prefix": "letelse",
+    "body": [
+      "let .Some(${1:v}) = ${2:opt} else { return }",
+      "${0}"
+    ],
+    "description": "Refutable let-else pattern binding"
+  },
+  "Fail IoError": {
+    "prefix": "failio",
+    "body": [
+      "fail std.sys.IoError { kind: std.sys.IoKind.${1:NotFound}, path: \"${2:target}\" }"
+    ],
+    "description": "Explicitly fail with std.sys.IoError"
+  },
+  "Write stdout": {
+    "prefix": "println",
+    "body": [
+      "std.sys.Stdio.write_out(\"${1:hello}\\n\")?"
+    ],
+    "description": "Write a line to stdout"
+  },
+  "Write stderr": {
+    "prefix": "eprintln",
+    "body": [
+      "std.sys.Stdio.eprintln(\"${1:error}\")"
+    ],
+    "description": "Write a line to stderr (cannot fail)"
+  }
+}
